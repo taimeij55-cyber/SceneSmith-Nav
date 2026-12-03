@@ -26,10 +26,15 @@ class HssdConfig:
     object_type_mapping: dict[str, str] | None = None
     """Map scenesmith ObjectType to HSSD categories."""
 
+    retrieval_backend: str = "clip"
+    """clip for semantic search, metadata for a small curated smoke-test subset."""
+
     def __post_init__(self) -> None:
         """Validate configuration and set defaults."""
         self.data_path = Path(self.data_path)
         self.preprocessed_path = Path(self.preprocessed_path)
+        if self.retrieval_backend not in {"clip", "metadata"}:
+            raise ValueError(f"Unknown HSSD retrieval backend: {self.retrieval_backend}")
 
         if not self.data_path.exists():
             raise FileNotFoundError(f"HSSD data path does not exist: {self.data_path}")
@@ -69,4 +74,5 @@ class HssdConfig:
             preprocessed_path=Path(cfg.preprocessed_path),
             use_top_k=cfg.use_top_k,
             object_type_mapping=dict(cfg.object_type_mapping),
+            retrieval_backend=cfg.get("retrieval_backend", "clip"),
         )

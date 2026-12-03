@@ -1769,6 +1769,11 @@ def apply_per_furniture_postprocessing(
 
     # Merge manipuland poses back to full scene.
     for manip_id in manipuland_ids:
+        original = full_scene.get_object(manip_id)
+        if original.immutable and (
+            original.metadata.get("nav_locked") or original.metadata.get("combo_locked")
+        ):
+            continue  # Navigation landmarks are welded and keep their exact pose.
         processed_manip = processed_subset.get_object(manip_id)
         if processed_manip:
             full_scene.move_object(

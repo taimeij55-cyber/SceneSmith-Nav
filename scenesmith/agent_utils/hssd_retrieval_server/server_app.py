@@ -37,6 +37,7 @@ class HssdRetrievalApp(flask.Flask):
         hssd_preprocessed_path: str | None = None,
         hssd_top_k: int = 5,
         clip_device: str | None = None,
+        retrieval_backend: str = "clip",
     ) -> None:
         """Initialize Flask app.
 
@@ -61,6 +62,7 @@ class HssdRetrievalApp(flask.Flask):
         self._hssd_preprocessed_path = hssd_preprocessed_path
         self._hssd_top_k = hssd_top_k
         self._clip_device = clip_device
+        self._retrieval_backend = retrieval_backend
 
         self._scheduler = StrictRoundRobinScheduler()
         self._processing_thread: Thread | None = None
@@ -125,6 +127,7 @@ class HssdRetrievalApp(flask.Flask):
                 preprocessed_path=preprocessed_path,
                 use_top_k=self._hssd_top_k,
                 object_type_mapping=None,  # Will use defaults from __post_init__
+                retrieval_backend=self._retrieval_backend,
             )
             self._retriever = HssdRetriever(
                 config=config, clip_device=self._clip_device

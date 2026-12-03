@@ -1,0 +1,74 @@
+# Three furnished domestic rooms with a bounded review budget.
+defaults:
+  - config_hssd_indoor
+  - _self_
+
+experiment:
+  prompts:
+    - >-
+      Create a believable furnished home interior for a couple, consisting of
+      exactly three separate rooms: living_dining_room, bedroom, and study.
+      These are three fully furnished domestic rooms within a home, not a complete
+      apartment with every service room. Do not add a kitchen, bathroom, hallway,
+      balcony or any fourth room. Use a compact 8 by 7 meter rectangular footprint:
+      living_dining_room occupies the west half, 4 by 7 meters; bedroom occupies
+      the northeast, 4 by 4 meters; study occupies the southeast, 4 by 3 meters.
+      Rooms must share partition walls without gaps or overlaps. Use 2.8 meter
+      high light plaster walls, warm wood floors and simple white window frames.
+      Add one exterior entrance on the south wall of living_dining_room. Connect
+      the living room directly to bedroom and directly to study through separate
+      1.1 meter wide open doorways without door leaves. Bedroom and study do not
+      need a connecting doorway. Provide a sensible exterior window in every room:
+      west-facing in the living room, north-facing in bedroom, east-facing in study.
+      Keep doorways away from wall corners and clear of all furniture.
+      Living_dining_room: exactly seven furniture instances. Place one compact
+      three-seat sofa near the west wall, one coffee table in front of it, and
+      one armchair facing the coffee table to form a coherent conversation group.
+      Put one low tv stand opposite the sofa against a wall; no separate TV model.
+      Arrange one compact dining table with two matching dining chairs in the
+      northern part of the room. Chairs must face the table. Keep a clear route
+      from the entrance to both interior doorways, avoiding the seating group.
+      Bedroom: exactly four furniture instances. Place one double bed with its
+      headboard against a solid wall, one matching nightstand on each side of
+      the bed, and one chest of drawers against another wall. Use the bedding
+      already included in the bed model. Preserve access to both sides of the
+      bed, the foot of the bed, the drawers and the doorway.
+      Study: exactly four furniture instances. Put one desk near the window,
+      one swivel chair facing the desk, one bookcase against a solid wall,
+      and one low cabinet along another wall. Prefer a simple low or medium-height
+      bookcase rather than an unusually tall narrow model. Leave space to pull
+      the chair out and to access the storage furniture.
+      Exactly fifteen furniture instances in the whole scene. Use consistent
+      warm neutral colors where available, realistic domestic proportions and
+      upright floor-standing models from the existing HSSD subset. Use explicit
+      category names in asset requests: sofa, coffee table, armchair, tv stand,
+      dining table, chair, double bed, nightstand, chest of drawers, desk,
+      swivel chair, bookcase, cabinet. Preserve at least 0.9 meter clear main
+      walking routes connecting the rooms; keep door clearances unobstructed.
+      Do not add plants, lamps, rugs, wall decorations, ceiling fixtures,
+      electronics or separate small tabletop objects. Do not insist on exact
+      brands, colors, shelf counts or leg styles. Reuse acquired models for
+      matching chairs and nightstands. Prefer resizing an acceptable existing
+      asset over reacquiring one for cosmetic differences. Stop once each room
+      is recognizably furnished for its function, physics checks pass and all
+      rooms are reachable; do not keep polishing decorative details.
+  pipeline:
+    start_stage: floor_plan
+    stop_stage: furniture
+    furniture_review_only: false
+    resume_from_path: null
+
+floor_plan_agent:
+  mode: house
+  max_critique_rounds: 1
+
+furniture_agent:
+  max_critique_rounds: 1
+  early_finish_min_score: 8
+  agents:
+    designer_agent:
+      max_turns: 60
+    planner_agent:
+      max_turns: 16
+    critic_agent:
+      max_turns: 16

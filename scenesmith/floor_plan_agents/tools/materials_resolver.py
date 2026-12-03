@@ -27,6 +27,9 @@ DEFAULT_MATERIALS_DIR = Path(__file__).parent.parent.parent.parent / "materials"
 class MaterialsConfig:
     """Configuration for materials resolution."""
 
+    retrieval_host: str = "127.0.0.1"
+    retrieval_port: int = 7008
+
     use_retrieval_server: bool = False
     """If True, use materials retrieval server with CLIP semantic search."""
 
@@ -180,7 +183,9 @@ class MaterialsResolver:
         materials_output_dir = self.output_dir / "materials"
         materials_output_dir.mkdir(parents=True, exist_ok=True)
 
-        client = MaterialsRetrievalClient()
+        client = MaterialsRetrievalClient(
+            host=self.config.retrieval_host, port=self.config.retrieval_port
+        )
         request = MaterialsRetrievalServerRequest(
             material_description=description,
             output_dir=str(materials_output_dir),

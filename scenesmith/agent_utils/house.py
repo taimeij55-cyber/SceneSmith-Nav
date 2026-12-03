@@ -1513,12 +1513,14 @@ class HouseScene:
             return
 
         blend_output_path = output_dir / "house.blend"
+        glb_output_path = output_dir / "house.glb"
         rendering_cfg = cfg["furniture_agent"]["rendering"]
 
         try:
             save_directive_as_blend(
                 directive_path=directive_path,
                 output_path=blend_output_path,
+                glb_output_path=glb_output_path,
                 blender_server_host=rendering_cfg["blender_server_host"],
                 blender_server_port_range=tuple(
                     rendering_cfg["blender_server_port_range"]
@@ -1527,6 +1529,8 @@ class HouseScene:
                 port_cleanup_delay=rendering_cfg["port_cleanup_delay"],
                 scene_dir=self.house_dir,
             )
-            console_logger.info(f"Saved combined blend file: {blend_output_path}")
+            console_logger.info(
+                f"Saved combined blend and glb files: {blend_output_path}, {glb_output_path}"
+            )
         except Exception as e:
-            console_logger.error(f"Failed to export combined .blend file: {e}")
+            console_logger.error(f"Failed to export combined .blend/.glb files: {e}")

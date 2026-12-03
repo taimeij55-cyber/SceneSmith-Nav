@@ -4,7 +4,7 @@ import shutil
 import time
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -127,6 +127,9 @@ class AssetGenerationRequest:
     When multiple scenes generate assets concurrently, passing scene_id ensures
     fair GPU time allocation across scenes in the geometry and HSSD servers.
     """
+
+    exclude_uids: list[str] | None = None
+    """Optional list of prepared-asset UIDs to exclude when retrying retrieval."""
 
 
 @dataclass
@@ -264,9 +267,21 @@ class AssetManager:
         self.vlm_service = vlm_service
         self.blender_server = blender_server
         self.collision_client = collision_client
-        self.image_generator = create_image_generator(
-            backend=cfg.asset_manager.image_generation.backend,
-            config=cfg.asset_manager.image_generation,
+        # Retrieval-only runs need no image API credentials. Thin coverings can
+        # independently opt into generated textures, even with retrieved meshes.
+        thin_covering = cfg.asset_manager.router.strategies.thin_covering
+        needs_images = cfg.asset_manager.general_asset_source == "generated" or (
+            cfg.asset_manager.router.enabled
+            and thin_covering.enabled
+            and thin_covering.generator.enabled
+        )
+        self.image_generator = (
+            create_image_generator(
+                backend=cfg.asset_manager.image_generation.backend,
+                config=cfg.asset_manager.image_generation,
+            )
+            if needs_images
+            else None
         )
 
         # Create agent-specific subdirectories for organization.
@@ -290,8 +305,19 @@ class AssetManager:
 
         # Initialize strategy-specific clients.
         self.general_asset_source = cfg.asset_manager.general_asset_source
-        if self.general_asset_source not in ["generated", "hssd", "objaverse"]:
+        if self.general_asset_source not in [
+            "generated",
+            "hssd",
+            "objaverse",
+            "sam3d_objects",
+        ]:
             raise ValueError(f"Unknown asset source: {self.general_asset_source}")
+
+        self.sam3d_objects = None
+        if self.general_asset_source == "sam3d_objects":
+            from scenesmith.agent_utils.sam3d_objects import Sam3DObjects
+
+            self.sam3d_objects = Sam3DObjects(cfg.asset_manager.sam3d_objects)
 
         # Initialize geometry generation client if source is "generated".
         self.geometry_client: GeometryGenerationClient | None = None
@@ -303,7 +329,10 @@ class AssetManager:
 
         # Initialize HSSD client if source is "hssd".
         self.hssd_client: HssdRetrievalClient | None = None
-        if self.general_asset_source == "hssd":
+        if self.general_asset_source == "hssd" or (
+            self.sam3d_objects is not None
+            and self.sam3d_objects.settings.get("fallback_source") == "hssd"
+        ):
             console_logger.info("Initializing HSSD retrieval client")
             self.hssd_client = HssdRetrievalClient(
                 host=hssd_server_host, port=hssd_server_port
@@ -1006,7 +1035,7 @@ class AssetManager:
             successful_assets=successful_objects, failed_assets=failed_assets
         )
 
-    def generate_assets(self, request: AssetGenerationRequest) -> AssetGenerationResult:
+    def generate_assets(self, request: AssetGenerationRequest, nav_plan=None) -> AssetGenerationResult:
         """Generate scene assets using configured source (generated or hssd).
 
         If router is enabled, analyzes requests to split composites and filter
@@ -1018,12 +1047,25 @@ class AssetManager:
         Returns:
             AssetGenerationResult with successful assets and failure information.
         """
+        if nav_plan is not None:
+            from scenesmith.navigation.stage2_constraints import intrinsic_asset_metadata
+
+            result = self.generate_assets(request)
+            for obj in result.successful_assets:
+                obj.metadata.update(intrinsic_asset_metadata(self, obj))
+            return result
+
         console_logger.info(
             f"Starting {request.object_type.value} asset acquisition for "
             f"{len(request.object_descriptions)} items using "
             f"'{self.general_asset_source}' source. Router is "
             f"{'enabled' if self.router is not None else 'disabled'}."
         )
+
+        # Prepared assets already contain SDF/physics; never pass through mesh
+        # generation, cleanup, canonicalization or collision decomposition.
+        if self.general_asset_source == "sam3d_objects":
+            return self._retrieve_sam3d_objects(request)
 
         # If router is enabled, analyze and potentially modify the request.
         if self.router is not None:
@@ -1039,6 +1081,130 @@ class AssetManager:
         else:
             # This should never happen due to __init__ validation.
             raise ValueError(f"Unknown asset source: {self.general_asset_source}")
+
+    def _retrieve_sam3d_objects(
+        self, request: AssetGenerationRequest
+    ) -> AssetGenerationResult:
+        from scenesmith.agent_utils.sam3d_objects import NoMatchingPreparedAsset
+
+        configs = self._create_asset_paths(
+            request.object_descriptions, request.short_names
+        )
+        workers = max(1, int(self.sam3d_objects.settings.get("parallel_workers", 1)))
+        exclude_uids = getattr(request, "exclude_uids", None)
+        select_kwargs = {"exclude_uids": exclude_uids} if exclude_uids else {}
+        selections = {}
+        pool = None
+        if workers > 1 and request.object_descriptions:
+            # Initialize shared metadata/index before worker threads read it.
+            self.sam3d_objects.search(
+                request.object_descriptions[0], request.object_type.value,
+                request.desired_dimensions[0],
+                **select_kwargs,
+            )
+            pool = ThreadPoolExecutor(max_workers=workers)
+            for description, dimensions in zip(
+                request.object_descriptions, request.desired_dimensions
+            ):
+                key = (description, tuple(dimensions or []))
+                if key not in selections:
+                    selections[key] = pool.submit(
+                        self.sam3d_objects.select,
+                        description, request.object_type.value, dimensions,
+                        self.vlm_service, self.cfg.openai.model,
+                        **select_kwargs,
+                    )
+            # All submitted work remains concurrent. Registration below consumes
+            # results in request order, so object IDs and output order stay stable.
+            pool.shutdown(wait=True)
+            console_logger.info("SAM3D batch retrieval used %s workers", workers)
+        successful, failed = [], []
+        for index, (description, dimensions, config) in enumerate(
+            zip(
+                request.object_descriptions,
+                request.desired_dimensions,
+                configs,
+            )
+        ):
+            try:
+                if pool is not None:
+                    row = selections[(description, tuple(dimensions or []))].result()
+                else:
+                    row = self.sam3d_objects.select(
+                        description,
+                        request.object_type.value,
+                        dimensions,
+                        vlm_service=self.vlm_service,
+                        model=self.cfg.openai.model,
+                        **select_kwargs,
+                    )
+                # Distinct runtime copies allow rescaling without mutating cache
+                # or the SDF of another independently retrieved instance.
+                config.sdf_dir = config.sdf_dir.with_name(
+                    config.sdf_dir.name + f"_{time.time_ns()}"
+                )
+                config.image_path = (
+                    None  # No generated reference image for prepared assets.
+                )
+                sdf, visual, lower, upper, scale = self.sam3d_objects.copy_to(
+                    row,
+                    config.sdf_dir,
+                    dimensions,
+                )
+                scene_obj = self._create_scene_object(
+                    config=config,
+                    object_type=request.object_type,
+                    sdf_path=sdf,
+                    final_gltf_path=visual,
+                    bbox_min=lower,
+                    bbox_max=upper,
+                    additional_metadata={
+                        "asset_source": "sam3d_objects",
+                        "object_uid": row["object_uid"],
+                    },
+                    scale_factor=scale,
+                )
+                successful.append(scene_obj)
+                console_logger.info(
+                    "Prepared SAM3D object loaded: %s -> %s",
+                    description,
+                    row["object_uid"],
+                )
+            except NoMatchingPreparedAsset as error:
+                if self.sam3d_objects.settings.get("fallback_source") != "hssd":
+                    failed.append(FailedAsset(index, description, str(error)))
+                    continue
+                console_logger.info(
+                    "SAM3D Objects has no suitable match; trying HSSD: %s", description
+                )
+                fallback_request = replace(
+                    request,
+                    object_descriptions=[description],
+                    short_names=[request.short_names[index]],
+                    desired_dimensions=[dimensions],
+                )
+                try:
+                    result = self._retrieve_hssd_assets(fallback_request)
+                    successful.extend(result.successful_assets)
+                    failed.extend(
+                        FailedAsset(index, description, f"SAM3D: {error}; HSSD: {item.error_message}")
+                        for item in result.failed_assets
+                    )
+                except Exception as fallback_error:
+                    console_logger.exception("HSSD fallback failed: %s", description)
+                    failed.append(FailedAsset(
+                        index, description, f"SAM3D: {error}; HSSD: {fallback_error}"
+                    ))
+            except Exception as error:
+                console_logger.exception(
+                    "SAM3D Objects retrieval failed: %s", description
+                )
+                failed.append(
+                    FailedAsset(
+                        index=index, description=description, error_message=str(error)
+                    )
+                )
+        return AssetGenerationResult(successful_assets=successful, failed_assets=failed)
 
     def _generate_assets_with_router(
         self, request: AssetGenerationRequest

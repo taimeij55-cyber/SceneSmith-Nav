@@ -1,0 +1,56 @@
+# Richer static HSSD scene; shares the established DeepSeek/retrieval workflow.
+defaults:
+  - config_hssd_navigation
+  - _self_
+
+experiment:
+  prompts:
+    - >-
+      Create a furnished contemporary open-plan living, dining and study room,
+      exactly 9 by 8 meters, with warm wood flooring, light plaster walls,
+      generous windows and one clear entrance. Use a coherent warm neutral palette.
+      Organize three distinct functional zones rather than scattering furniture.
+      Living zone: one three-seat sofa facing one coffee table, one armchair
+      facing the coffee table, one end table beside the sofa, and one floor lamp
+      beside the armchair. Dining zone: one dining table with four matching chairs
+      facing the table, away from the entrance. Study zone: one desk near a window,
+      one swivel office chair facing the desk, two bookcases along a wall,
+      and one low storage cabinet. Add two tall potted plants in different corners
+      and one console-style TV stand along the living-zone wall. Exactly 18 objects.
+      Keep at least 0.9 meter clear connecting walkways between zones and the door.
+      Use only these existing furniture categories, with realistic sizes and coherent
+      orientations. Do not add beds, rugs, televisions, wall-mounted objects,
+      ceiling fixtures or small tabletop objects. All objects stand on the floor.
+  pipeline:
+    stop_stage: manipuland
+
+#布局按照以下五个流程来的
+floor_plan_agent:
+  max_critique_rounds: 1
+
+furniture_agent:
+  max_critique_rounds: 2
+  agents:
+    designer_agent:
+      max_turns: 160
+    planner_agent:
+      max_turns: 40
+    critic_agent:
+      max_turns: 30
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed_indoor
+      #这里是修改索引索引范围，也就是具体使用哪些资产
+
+wall_agent:
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed_indoor
+ceiling_agent:
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed_indoor
+manipuland_agent:
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed_indoor

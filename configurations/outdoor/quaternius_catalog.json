@@ -1,0 +1,202 @@
+{
+  "buildings": [
+    {
+      "file_id": "12uTMF9uaZi79jd7eP8wOsqD7ba930c_p",
+      "filename": "1Story_GableRoof_Mat.blend"
+    },
+    {
+      "file_id": "1agP1i7R53gUTmNNCQRTj7NyWJcAuLJ0E",
+      "filename": "1Story_Mat.blend"
+    },
+    {
+      "file_id": "1eIEfCFbW7L7qgL_-u64csQ3452BFDe3E",
+      "filename": "1Story_RoundRoof_Mat.blend"
+    },
+    {
+      "file_id": "1-Bruo-UfF99fV5b4u_G3iErq5EVzdn3L",
+      "filename": "1Story_Sign_Mat.blend"
+    },
+    {
+      "file_id": "1ybBGqJnIyTprtCV7UCx5yeyrBATCSeg-",
+      "filename": "2Story_2_Mat.blend"
+    },
+    {
+      "file_id": "1_21E44JeU3-LMdxr0fvl5MjhAm8DfjHa",
+      "filename": "2Story_Balcony_Mat.blend"
+    },
+    {
+      "file_id": "1wmUBErNyVKf5fUK7h-LOC8ELVf0t-IRv",
+      "filename": "2Story_Center_Mat.blend"
+    },
+    {
+      "file_id": "1dS1vudWMNYQHIDdEDnDKw-ixEvVf9NW8",
+      "filename": "2Story_Columns_Mat.blend"
+    },
+    {
+      "file_id": "14IGzMclR2SnIypvRGDqIN562g_J7bvpT",
+      "filename": "2Story_Double_Mat.blend"
+    },
+    {
+      "file_id": "1K5kXezrTjzNQhmuUut_gBzJFN-EPJa-o",
+      "filename": "2Story_GableRoof_Mat.blend"
+    },
+    {
+      "file_id": "1SDOk_PQ-5xBN_rkceKmcPdMJBr22ol7h",
+      "filename": "2Story_Mat.blend"
+    },
+    {
+      "file_id": "1ERyxO_noctY4NIlQM3FSmkSNbg92_St9",
+      "filename": "2Story_RoundRoof_Mat.blend"
+    },
+    {
+      "file_id": "18YwWgPOCeB9WcLN1QOivoQDqtwL--XdE",
+      "filename": "2Story_Sidehouse_Mat.blend"
+    },
+    {
+      "file_id": "1rWlQrBIZfrlsFctL9uG4t64PApnYhf0c",
+      "filename": "2Story_Sign_Mat.blend"
+    },
+    {
+      "file_id": "1xAxUJ53t6FwUerwkPMzZL7ksf6BKqhEQ",
+      "filename": "2Story_Slim_Mat.blend"
+    },
+    {
+      "file_id": "1TV2wc7ygu90rYcZwXxbjOq-HVm_qOkl7",
+      "filename": "2Story_Stairs_Mat.blend"
+    },
+    {
+      "file_id": "1YU7h_O7LddVpnvTqxizhRI6f5uzfgkE-",
+      "filename": "2Story_Wide_2Doors_Mat.blend"
+    },
+    {
+      "file_id": "1LtsTou84hpIYLIZNNAAh6DKRig-4WpyP",
+      "filename": "2Story_Wide_Mat.blend"
+    },
+    {
+      "file_id": "1pNw-BFr0yJe9zbov3teIMZT7kWbPJpvu",
+      "filename": "3Story_Balcony_Mat.blend"
+    },
+    {
+      "file_id": "1iQEgOX8qUgJAvYiRX-nKilSrTIwEJw1K",
+      "filename": "3Story_Slim_Mat.blend"
+    },
+    {
+      "file_id": "1NaTYbgakK6ulqq_YP-ALAV-actExoC-2",
+      "filename": "4Story_Center_Mat.blend"
+    },
+    {
+      "file_id": "1AkNeprj5R0W3fAl5AFnio_-aZsKn0zTA",
+      "filename": "4Story_Mat.blend"
+    },
+    {
+      "file_id": "1ozIJDXP_I4vz6__fR-GwZccsldKsfceu",
+      "filename": "4Story_Wide_2Doors_Mat.blend"
+    },
+    {
+      "file_id": "1dptq0z1zxg3QdlbwhtHBPf4XovvwgpLx",
+      "filename": "4Story_Wide_2Doors_Roof_Mat.blend"
+    },
+    {
+      "file_id": "1M4uBKxxklPQUxirmZFhEkCeW9wipbknd",
+      "filename": "6Story_Stack_Mat.blend"
+    }
+  ],
+  "streets": [
+    {
+      "file_id": "10sKZWT2g6Q7vZ9ho4Yvd5ZXs8m0kDryl",
+      "filename": "Sign_NoParking.blend"
+    },
+    {
+      "file_id": "1b3oNkyFvw9WMqTr1fhTCKViZSwuz27fp",
+      "filename": "Sign_Stop.blend"
+    },
+    {
+      "file_id": "16yO46kLzGtAt1ewdnxtegF5-hdTK23pt",
+      "filename": "Sign_Triangle.blend"
+    },
+    {
+      "file_id": "1yw7P_ERDKwL8CVVXrudhcc5AAqcs34qQ",
+      "filename": "Street_3Way_2.blend"
+    },
+    {
+      "file_id": "1nLATmdkzALh-HZ8qmKbwshRXx_67DU2d",
+      "filename": "Street_3Way.blend"
+    },
+    {
+      "file_id": "1voj7G3RXHNdush9P_HnGFb8lNPBc189l",
+      "filename": "Street_4Way_2.blend"
+    },
+    {
+      "file_id": "1Cwq5v-ZclRkRlekbzMfA9ptw3wonr419",
+      "filename": "Street_4Way.blend"
+    },
+    {
+      "file_id": "1_gEVZQGyoqp4I-lA8Z_980sU1vokeeEN",
+      "filename": "Street_Bridge_Ramp.blend"
+    },
+    {
+      "file_id": "1fHgadlVZVuF4csfExRkueghOO2jgrL8z",
+      "filename": "Street_Bridge_Underpass.blend"
+    },
+    {
+      "file_id": "1ENX3LcC8HTGSOwhOV4u6Mw8Y61zEZueq",
+      "filename": "Street_Bridge_Water.blend"
+    },
+    {
+      "file_id": "1ad2ISTP4qaM6FhkJB9ZuW9IEdudganE3",
+      "filename": "Street_Bridge_WaterRamp.blend"
+    },
+    {
+      "file_id": "14eOP1Jnnd7LenEE0xeuee0Xcd3tqvxkP",
+      "filename": "Street_Bridge.blend"
+    },
+    {
+      "file_id": "1uSHT2VtJz4VzVgXpZ9h3Reb6oUiLCiC9",
+      "filename": "Street_Curve.blend"
+    },
+    {
+      "file_id": "13eBlEUXBpUNmz8DZKs5Vpyp3EYEPzk0A",
+      "filename": "Street_Deadend.blend"
+    },
+    {
+      "file_id": "1JbHHSPAN6sT_KHxb_vX7E6nmlO3wGR3n",
+      "filename": "Street_Elevated_Ramp.blend"
+    },
+    {
+      "file_id": "1UAVJlEW3A-I_bK0V49IQZ8SqSHYxlPjR",
+      "filename": "Street_Elevated.blend"
+    },
+    {
+      "file_id": "19O5kjpb_qdOSqMhB1fV2DAr4P6m5AdCy",
+      "filename": "Street_Empty_Water.blend"
+    },
+    {
+      "file_id": "14rZxRJl43_mATnlcG_hK6MgxajFWhP-W",
+      "filename": "Street_Empty.blend"
+    },
+    {
+      "file_id": "1diSWz0Ir2fPyqq_9rCS1ufG-oZfiyO8U",
+      "filename": "Street_Straight.blend"
+    },
+    {
+      "file_id": "1datl8W4gpahknBiRWu83Hi3NWuGz4uNu",
+      "filename": "Streetlight_Double.blend"
+    },
+    {
+      "file_id": "1OR0g2GnxLZD33JEeqZRszQCQ9wY9cKde",
+      "filename": "Streetlight_Single.blend"
+    },
+    {
+      "file_id": "1YCPhLywOlLWkAUc4ZhTDD4XSw-_I5MvL",
+      "filename": "Streetlight_Triple.blend"
+    },
+    {
+      "file_id": "1PFq4ih3atkUCJqizl_tCAlhcwKgOAsT3",
+      "filename": "TrafficLight_2.blend"
+    },
+    {
+      "file_id": "1d-IcsE0yUYCwgfNkPEj15xM_XnPWDS5u",
+      "filename": "TrafficLight.blend"
+    }
+  ]
+}

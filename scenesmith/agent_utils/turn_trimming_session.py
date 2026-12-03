@@ -24,6 +24,7 @@ from openai.types.shared import Reasoning
 
 from scenesmith.prompts import prompt_registry
 from scenesmith.prompts.registry import SessionMemoryPrompts
+from scenesmith.utils.llm_provider import llm_client_kwargs
 
 console_logger = logging.getLogger(__name__)
 
@@ -382,7 +383,7 @@ class TurnTrimmingSession:
     def _get_openai_client(self) -> AsyncOpenAI:
         """Get or create the OpenAI client for summarization."""
         if self._openai_client is None:
-            self._openai_client = AsyncOpenAI()
+            self._openai_client = AsyncOpenAI(**llm_client_kwargs())
         return self._openai_client
 
     async def _summarize_turn(self, turn: Turn, turn_number: int) -> str:

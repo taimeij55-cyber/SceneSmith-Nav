@@ -7,6 +7,7 @@ subclass-defined tools.
 """
 
 import copy
+import json
 import logging
 import shutil
 
@@ -27,6 +28,8 @@ from agents import (
     function_tool,
 )
 from agents.memory.session import Session
+from agents.agent_output import AgentOutputSchema, AgentOutputSchemaBase
+from agents.exceptions import ModelBehaviorError
 from omegaconf import DictConfig
 from openai import Timeout
 from openai.types.shared import Reasoning
@@ -51,6 +54,7 @@ from scenesmith.agent_utils.scoring import (
 )
 from scenesmith.agent_utils.turn_trimming_session import TurnTrimmingSession
 from scenesmith.prompts import prompt_registry
+from scenesmith.utils.llm_provider import agent_model, using_deepseek
 from scenesmith.utils.logging import BaseLogger
 from scenesmith.utils.openai import encode_image_to_base64
 
@@ -206,7 +210,7 @@ class BaseStatefulAgent(ABC):
 
         # Add service_tier if configured (non-null/non-empty).
         service_tier = getattr(self.cfg.openai, "service_tier", None)
-        if service_tier:
+        if service_tier and not using_deepseek():
             extra_args["service_tier"] = service_tier
 
         if extra_args:
@@ -220,11 +224,17 @@ class BaseStatefulAgent(ABC):
 
             verbosity_cfg = self.cfg.openai.verbosity
             verbosity = getattr(verbosity_cfg, settings_key)
-            kwargs["verbosity"] = verbosity
+            if not using_deepseek():
+                kwargs["verbosity"] = verbosity
 
         # Add tool_choice to force specific tool call first.
         if tool_choice:
             kwargs["tool_choice"] = tool_choice
+            if using_deepseek() and tool_choice not in ("auto", "none"):
+                # Forced tools are unsupported in thinking mode. Keep this
+                # entire agent run non-thinking: switching back after a tool
+                # response without reasoning_text also fails DeepSeek validation.
+                kwargs["reasoning"] = Reasoning(effort="none")
 
         # Add parallel_tool_calls setting if specified.
         if parallel_tool_calls is not None:
@@ -251,7 +261,7 @@ class BaseStatefulAgent(ABC):
         designer_config = self.cfg.agents.designer_agent
         return Agent(
             name=designer_config.name,
-            model=self.cfg.openai.model,
+            model=agent_model(self.cfg.openai.model),
             tools=tools,
             instructions=self.prompt_registry.get_prompt(
                 prompt_enum=prompt_enum,
@@ -284,7 +294,7 @@ class BaseStatefulAgent(ABC):
         critic_config = self.cfg.agents.critic_agent
         return Agent(
             name=critic_config.name,
-            model=self.cfg.openai.model,
+            model=agent_model(self.cfg.openai.model),
             tools=tools,
             instructions=self.prompt_registry.get_prompt(
                 prompt_enum=prompt_enum,
@@ -316,7 +326,7 @@ class BaseStatefulAgent(ABC):
         planner_config = self.cfg.agents.planner_agent
         return Agent(
             name=planner_config.name,
-            model=self.cfg.openai.model,
+            model=agent_model(self.cfg.openai.model),
             tools=tools,
             instructions=self.prompt_registry.get_prompt(
                 prompt_enum=prompt_enum,
@@ -394,7 +404,8 @@ class BaseStatefulAgent(ABC):
         input_filters.append(ChatCompletionsToolImageFilter())
 
         return RunConfig(
-            call_model_input_filter=CompositeCallModelInputFilter(input_filters)
+            call_model_input_filter=CompositeCallModelInputFilter(input_filters),
+            tracing_disabled=using_deepseek(),
         )
 
     def _should_reset_to_checkpoint(
@@ -799,13 +810,7 @@ class BaseStatefulAgent(ABC):
             placement_style=self.placement_style,
             **extra_kwargs,
         )
-        result = await Runner.run(
-            starting_agent=self.critic,
-            input=critique_instruction,
-            session=self.critic_session,
-            max_turns=self.cfg.agents.critic_agent.max_turns,
-            run_config=self._create_run_config(),
-        )
+        result = await self._run_critic_with_retries(critique_instruction)
         log_agent_usage(result=result, agent_name="CRITIC")
 
         # Parse structured output.
@@ -869,6 +874,44 @@ class BaseStatefulAgent(ABC):
 
         # Return natural language critique with score deltas for planner.
         return response.critique + score_change_msg
+
+    async def _run_critic_with_retries(self, instruction: str) -> RunResult:
+        """Retry malformed structured critiques, never accepting partial scores.
+
+        Critics have read-only tools, so rerunning them cannot duplicate furniture
+        edits. Other failures (authentication, tool bugs, etc.) still propagate.
+        """
+        for attempt in range(3):
+            try:
+                return await Runner.run(
+                    starting_agent=self.critic,
+                    input=instruction,
+                    session=self.critic_session,
+                    max_turns=self.cfg.agents.critic_agent.max_turns,
+                    run_config=self._create_run_config(),
+                )
+            except ModelBehaviorError as error:
+                if "Invalid JSON when parsing" not in str(error) or attempt == 2:
+                    raise
+                console_logger.warning(
+                    "Critic structured output failed validation; retrying (%s/3)",
+                    attempt + 2,
+                )
+                output = self.critic.output_type
+                schema = (
+                    output
+                    if isinstance(output, AgentOutputSchemaBase)
+                    else AgentOutputSchema(output)
+                )
+                instruction = (
+                    "Re-evaluate the current scene using the read-only observation "
+                    "tools. Your previous final output failed JSON/schema validation. "
+                    "Return a complete JSON object, with all required fields and "
+                    "closing braces, no Markdown fences. Keep the critique concise "
+                    "(at most 250 words), with one sentence per score comment. "
+                    "Follow this exact schema, including any response wrapper:\n"
+                    + json.dumps(schema.json_schema())
+                )
 
     @abstractmethod
     def _get_design_change_prompt_enum(self) -> Any:

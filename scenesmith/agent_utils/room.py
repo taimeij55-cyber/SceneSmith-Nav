@@ -495,7 +495,11 @@ class SceneObject:
     """Whether this object is immutable (cannot be moved or removed)."""
 
     scale_factor: float = 1.0
-    """Cumulative scale factor applied to this object's asset (1.0 = original size)."""
+    """Source-to-current cumulative scale, used for precomputed support surfaces.
+
+    Mesh files may already contain the initial conversion scale; collision
+    loaders use baked geometry and SDF scale rather than multiplying this again.
+    """
 
     def apply_scale(self, new_scale: float) -> None:
         """Apply scale factor to this object's bounding box and invalidate surfaces.
@@ -814,15 +818,24 @@ class RoomScene:
     action_log_path: Path | None = None
     """Path to action log file for scene replication/replay."""
 
+    nav_constraints: Any = field(default=None, repr=False)
+    """Optional Stage 2 navigation transaction hook; absent in ordinary scenes."""
+
     _surface_id_counter: int = field(default=0, init=False, repr=False)
     """Counter for generating sequential surface IDs (S_0, S_1, etc.)."""
 
     def add_object(self, obj: SceneObject) -> None:
         """Add an object to the scene."""
+        if self.nav_constraints is not None:
+            if obj.object_id in self.objects:
+                self.nav_constraints.check_mutable(obj.object_id)
+            self.nav_constraints.check_object(obj)
         self.objects[obj.object_id] = obj
 
     def remove_object(self, object_id: UniqueID) -> bool:
         """Remove an object from the scene. Returns True if removed."""
+        if self.nav_constraints is not None:
+            self.nav_constraints.check_mutable(object_id)
         if object_id in self.objects:
             del self.objects[object_id]
             return True
@@ -883,6 +896,9 @@ class RoomScene:
         """Move an object to a new position. Returns True if successful."""
         if object_id not in self.objects:
             return False
+        if self.nav_constraints is not None:
+            self.nav_constraints.check_mutable(object_id)
+            self.nav_constraints.check_object(self.objects[object_id], new_transform)
         self.objects[object_id].transform = new_transform
         return True
 
@@ -1469,6 +1485,12 @@ class RoomScene:
                 always_welded = (
                     is_thin_covering or is_wall_mounted or is_ceiling_mounted
                 )
+            if (
+                not free_mounted_objects_for_collision
+                and obj.immutable
+                and (obj.metadata.get("nav_locked") or obj.metadata.get("combo_locked"))
+            ):
+                always_welded = True
             if free_objects is not None:
                 # Exclusive mode: ONLY objects in free_objects are free.
                 # Used by large scene optimization to reduce DOFs.
@@ -1606,6 +1628,9 @@ class RoomScene:
         """
         # Import here to avoid circular import.
         from scenesmith.agent_utils.house import RoomGeometry
+
+        if self.nav_constraints is not None:
+            self.nav_constraints.check_restore(state_dict)
 
         # Restore room geometry first if present.
         if state_dict.get("room_geometry"):

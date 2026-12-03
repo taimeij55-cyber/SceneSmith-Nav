@@ -19,6 +19,9 @@ from scenesmith.agent_utils.hssd_retrieval.data_loader import (
     construct_hssd_mesh_path,
     load_preprocessed_data,
 )
+from scenesmith.agent_utils.hssd_retrieval.metadata_similarity import (
+    get_metadata_candidates,
+)
 
 console_logger = logging.getLogger(__name__)
 
@@ -64,6 +67,16 @@ class HssdRetriever:
         self.config = config
         self.clip_device = clip_device
         self.preprocessed_data = load_preprocessed_data(config.preprocessed_path)
+        # Filter before top-K: unavailable files must not displace local matches.
+        data = self.preprocessed_data
+        data.metadata_by_wordnet = {
+            key: [item for item in items if (
+                config.data_path / "objects" / item.mesh_id[0] / f"{item.mesh_id}.glb"
+            ).is_file()]
+            for key, items in data.metadata_by_wordnet.items()
+        }
+        data.__post_init__()
+        console_logger.info("HSSD local indexed models: %s", len(data._metadata_by_id))
         console_logger.info(f"HSSD retriever initialized (clip_device={clip_device})")
 
     def _calculate_bbox_score(
@@ -197,19 +210,31 @@ class HssdRetriever:
             )
             return []
 
-        top_k_meshes = get_top_k_similar_meshes(
+        search = (
+            get_metadata_candidates
+            if self.config.retrieval_backend == "metadata"
+            else get_top_k_similar_meshes
+        )
+        kwargs = (
+            {}
+            if self.config.retrieval_backend == "metadata"
+            else {"device": self.clip_device}
+        )
+        top_k_meshes = search(
             text_description=description,
             preprocessed_data=self.preprocessed_data,
             category=category,
             top_k=self.config.use_top_k,
-            device=self.clip_device,
+            **kwargs,
         )
 
         if not top_k_meshes:
             console_logger.warning(f"No meshes found for category: {category}")
             return []
 
-        console_logger.info(f"Processing {len(top_k_meshes)} CLIP-filtered candidates")
+        console_logger.info(
+            f"Processing {len(top_k_meshes)} {self.config.retrieval_backend}-filtered candidates"
+        )
 
         candidates: list[RetrievalCandidate] = []
 

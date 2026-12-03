@@ -46,6 +46,8 @@ from scenesmith.utils.parallel import run_parallel_isolated
 from scenesmith.utils.print_utils import bold_green, yellow
 from scenesmith.wall_agents.stateful_wall_agent import StatefulWallAgent
 
+from scenesmith.agent_utils.rendering import cleanup_exports_after
+
 console_logger = logging.getLogger(__name__)
 
 # Pipeline stages in execution order (derived from AgentType enum).
@@ -245,6 +247,7 @@ def _export_scene_blend_file(
         )
     except Exception as e:
         console_logger.error(f"Failed to export .blend file: {e}")
+        raise
 
 
 def _fix_paths_in_json_file(
@@ -355,7 +358,11 @@ def _fix_paths_in_yaml_file(
 
 
 def _copy_checkpoint_for_stage(
-    source_scene_dir: Path, target_scene_dir: Path, start_stage: str
+    source_scene_dir: Path,
+    target_scene_dir: Path,
+    start_stage: str,
+    furniture_review_only: bool = False,
+    reuse_completed_rooms: bool = False,
 ) -> None:
     """Copy only the checkpoint state needed to resume from start_stage.
 
@@ -379,6 +386,9 @@ def _copy_checkpoint_for_stage(
             f"Source scene directory not found: {source_scene_dir}. "
             f"Ensure resume_from_path points to an experiment with this scene."
         )
+
+    if source_scene_dir.resolve() == target_scene_dir.resolve():
+        raise ValueError("Resume output must differ from the source scene directory")
 
     console_logger.info(f"Copying checkpoint for {start_stage} from {source_scene_dir}")
 
@@ -408,10 +418,20 @@ def _copy_checkpoint_for_stage(
 
     checkpoint_name = STAGE_CHECKPOINTS[start_stage]
     asset_dirs = STAGE_ASSET_DIRS[start_stage]
+    if reuse_completed_rooms and start_stage == "furniture":
+        checkpoint_name = "scene_after_furniture"
+        asset_dirs = ["furniture"]
+    elif furniture_review_only:
+        checkpoint_name = "furniture_pending_review"
+        asset_dirs = ["furniture"]
 
     # Copy room-level checkpoint state and assets.
     for room_dir in source_scene_dir.iterdir():
-        if not room_dir.is_dir() or not room_dir.name.startswith("room_"):
+        if (
+            not room_dir.is_dir()
+            or not room_dir.name.startswith("room_")
+            or room_dir.name == "room_geometry"
+        ):
             continue
 
         target_room = target_scene_dir / room_dir.name
@@ -421,6 +441,22 @@ def _copy_checkpoint_for_stage(
         # Includes scene_state.json, scene.dmd.yaml, and scene.blend.
         if checkpoint_name:
             source_state = room_dir / "scene_states" / checkpoint_name
+            if (
+                furniture_review_only
+                and not (source_state / "scene_state.json").exists()
+            ):
+                # Compatibility with runs made before pending-review checkpoints
+                # existed. Only snapshots with a complete state file qualify.
+                snapshots = sorted(
+                    (room_dir / "scene_renders" / "furniture").glob(
+                        "renders_*/scene_state.json"
+                    ),
+                    key=lambda p: int(p.parent.name.removeprefix("renders_")),
+                )
+                if not snapshots:
+                    raise FileNotFoundError(f"No saved furniture layout in {room_dir}")
+                source_state = snapshots[-1].parent
+                console_logger.info("Recovering rendered layout from %s", source_state)
             if source_state.exists():
                 target_state = target_room / "scene_states" / checkpoint_name
                 shutil.copytree(source_state, target_state)
@@ -461,6 +497,7 @@ def _copy_checkpoint_for_stage(
     )
 
 
+@cleanup_exports_after
 def _generate_room(
     room_id: str,
     room_prompt: str,
@@ -536,6 +573,20 @@ def _generate_room(
     # Load projection config (needed for furniture and final post-processing).
     projection_cfg = cfg_dict["experiment"]["projection"]
 
+    # Completed rooms can be loaded without launching agents or repeating physics.
+    completed_state = room_dir / "scene_states/scene_after_furniture/scene_state.json"
+    if (
+        start_stage == "furniture"
+        and stop_stage == "furniture"
+        and cfg_dict["experiment"]["pipeline"].get("reuse_completed_rooms", False)
+        and completed_state.is_file()
+    ):
+        scene.restore_from_state_dict(json.loads(completed_state.read_text()))
+        console_logger.info(
+            "Reusing completed furniture room %s: %s", room_id, completed_state
+        )
+        return scene
+
     # Furniture stage.
     if start_idx <= 0:  # Run furniture if starting from furniture or earlier.
         with custom_span("furniture_placement"):
@@ -550,7 +601,29 @@ def _generate_room(
                 render_gpu_id=render_gpu_id,
             )
             try:
-                asyncio.run(furniture_agent.add_furniture(scene=scene))
+                if cfg_dict["experiment"]["pipeline"].get(
+                    "furniture_review_only", False
+                ):
+                    state_path = (
+                        room_dir
+                        / "scene_states"
+                        / "furniture_pending_review"
+                        / "scene_state.json"
+                    )
+                    scene.restore_from_state_dict(json.loads(state_path.read_text()))
+                    console_logger.info(
+                        "Reviewing saved furniture layout: %s", state_path
+                    )
+                    asyncio.run(furniture_agent.review_saved_scene(scene=scene))
+                else:
+                    asyncio.run(furniture_agent.add_furniture(scene=scene))
+            except Exception:
+                logger.log_scene(scene=scene, name="furniture_pending_review")
+                console_logger.error(
+                    "Furniture stage failed; layout saved to furniture_pending_review "
+                    "for resume with experiment.pipeline.furniture_review_only=true"
+                )
+                raise
             finally:
                 # Always cleanup server subprocesses.
                 furniture_agent.cleanup()
@@ -1363,33 +1436,20 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
             self.geometry_server = None
 
     def _start_hssd_server(self) -> None:
-        """Start HSSD retrieval server (if general_asset_source == 'hssd')."""
-        # Only start if at least one agent uses HSSD strategy.
-        furniture_uses_hssd = (
-            self.cfg.furniture_agent.asset_manager.general_asset_source == "hssd"
-        )
-        manipuland_uses_hssd = (
-            self.cfg.manipuland_agent.asset_manager.general_asset_source == "hssd"
-        )
-        wall_uses_hssd = (
-            self.cfg.wall_agent.asset_manager.general_asset_source == "hssd"
-        )
-        ceiling_uses_hssd = (
-            self.cfg.ceiling_agent.asset_manager.general_asset_source == "hssd"
-        )
-
-        if not (
-            furniture_uses_hssd
-            or manipuland_uses_hssd
-            or wall_uses_hssd
-            or ceiling_uses_hssd
-        ):
+        """Start HSSD for a primary source or prepared-object fallback."""
+        managers = [
+            self.cfg[name].asset_manager
+            for name in ("furniture_agent", "manipuland_agent", "wall_agent", "ceiling_agent")
+        ]
+        users = [manager for manager in managers if (
+            manager.general_asset_source == "hssd"
+            or (manager.general_asset_source == "sam3d_objects"
+                and manager.get("sam3d_objects", {}).get("fallback_source") == "hssd")
+        )]
+        if not users:
             return
-
-        # Get server configuration from experiment config.
         server_config = self.cfg.experiment.hssd_retrieval_server
-        # Get HSSD data configuration from asset manager config.
-        hssd_config = self.cfg.furniture_agent.asset_manager.hssd
+        hssd_config = users[0].hssd
 
         retrieval_device = _get_retrieval_gpu_device()
         console_logger.info(
@@ -1406,6 +1466,7 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
             hssd_preprocessed_path=str(hssd_config.preprocessed_path),
             hssd_top_k=hssd_config.use_top_k,
             clip_device=retrieval_device,
+            retrieval_backend=hssd_config.get("retrieval_backend", "clip"),
         )
 
         self.hssd_server.start()
@@ -1540,6 +1601,22 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
 
     def _start_materials_server(self) -> None:
         """Start materials retrieval server."""
+        needs_materials = (
+            self.cfg.floor_plan_agent.materials.use_retrieval_server
+            or any(
+                self.cfg[name].asset_manager.router.enabled
+                and self.cfg[name].asset_manager.router.strategies.thin_covering.enabled
+                for name in (
+                    "furniture_agent",
+                    "wall_agent",
+                    "ceiling_agent",
+                    "manipuland_agent",
+                )
+            )
+        )
+        if not needs_materials:
+            return
+
         # Get server configuration from experiment config.
         server_config = self.cfg.experiment.materials_retrieval_server
 
@@ -1572,6 +1649,7 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
             self.materials_server = None
 
     @staticmethod
+    @cleanup_exports_after
     def _generate_single_scene(
         prompt: str,
         scene_id: int,
@@ -1665,6 +1743,8 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
                 source_scene_dir=source_experiment_dir / f"scene_{scene_id:03d}",
                 target_scene_dir=scene_dir,
                 start_stage=start_stage,
+                furniture_review_only=pipeline_cfg.get("furniture_review_only", False),
+                reuse_completed_rooms=pipeline_cfg.get("reuse_completed_rooms", False),
             )
 
         with FileLoggingContext(log_file_path=log_path, suppress_stdout=capture_logs):
@@ -1953,6 +2033,12 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
         start_stage = pipeline_cfg.start_stage
         stop_stage = pipeline_cfg.stop_stage
         parallel_rooms = pipeline_cfg.parallel_rooms
+        if pipeline_cfg.get("furniture_review_only", False) and (
+            start_stage != "furniture" or not pipeline_cfg.resume_from_path
+        ):
+            raise ValueError(
+                "furniture_review_only requires start_stage=furniture and resume_from_path"
+            )
 
         # Validate mutual exclusion: parallel scenes vs parallel rooms.
         if parallel_rooms and num_workers > 1:

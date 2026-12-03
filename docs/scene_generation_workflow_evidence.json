@@ -1,0 +1,885 @@
+{
+  "document_date": "2026-11-25",
+  "scope": "SAM3D Objects prepared asset restaurant workflow",
+  "old": {
+    "run": "2026-11-21/22-03-08",
+    "stages_seconds": {
+      "户型设计": 338.386123,
+      "家具布置": 8978.825035,
+      "墙面物体": 6363.290467,
+      "天花板物体": 5869.995406,
+      "小物体": 12376.453324,
+      "最终物理后处理": 805.66,
+      "衔接、阶段保存与导出等": 319.4138199999943
+    },
+    "download_estimates_seconds": {
+      "户型设计": 0.0,
+      "家具布置": 8457.1,
+      "墙面物体": 5939.696,
+      "天花板物体": 5547.153,
+      "小物体": 9590.193000000001,
+      "最终物理后处理": 0.0,
+      "衔接、阶段保存与导出等": 0.0
+    },
+    "total_seconds": 35052.024175,
+    "api_success_by_stage": {
+      "户型设计": 59,
+      "家具布置": 73,
+      "墙面物体": 41,
+      "天花板物体": 44,
+      "小物体": 154
+    },
+    "api_success_scene_log": 371,
+    "api_success_experiment_log": 312,
+    "sources": {
+      "户型设计": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 1150,
+        "record": "2026-11-21 22:08:52,296 - scenesmith.experiments.indoor_scene_generation - INFO - House layout generated in 0:05:38.386123"
+      },
+      "家具布置": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 2041,
+        "record": "2026-11-22 00:38:31,123 - scenesmith.experiments.indoor_scene_generation - INFO - Furniture added to room dining_room in 2:29:38.825035"
+      },
+      "墙面物体": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 2570,
+        "record": "2026-11-22 02:26:27,462 - scenesmith.experiments.indoor_scene_generation - INFO - Wall objects added to room dining_room in 1:46:03.290467"
+      },
+      "天花板物体": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 3026,
+        "record": "2026-11-22 04:04:31,332 - scenesmith.experiments.indoor_scene_generation - INFO - Ceiling objects added to room dining_room in 1:37:49.995406"
+      },
+      "小物体": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 5519,
+        "record": "2026-11-22 07:31:02,788 - scenesmith.experiments.indoor_scene_generation - INFO - Manipulands added to room dining_room in 3:26:16.453324"
+      },
+      "最终物理后处理": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 5529,
+        "record": "2026-11-22 07:44:28,599 - scenesmith.experiments.indoor_scene_generation - INFO - Final post-processing completed for room dining_room in 805.66 seconds"
+      },
+      "合计": {
+        "log": "outputs/2026-11-21/22-03-08/experiment.log",
+        "line": 5599,
+        "record": "2026-11-22 07:47:25,933 - scenesmith.experiments.indoor_scene_generation - INFO - Scene generation completed successfully in 9:44:12.024175"
+      }
+    },
+    "download_intervals": [
+      {
+        "asset": "dining_table-1a9f18468f5b",
+        "shard": "data/objects-00017.tar",
+        "start": "2026-11-21 22:09:33.612000",
+        "end": "2026-11-21 22:37:37.790000",
+        "seconds": 1684.178,
+        "stage": "家具布置",
+        "start_line": 1193,
+        "end_line": 1198
+      },
+      {
+        "asset": "dining_chair-5742e2813eaa",
+        "shard": "data/objects-00026.tar",
+        "start": "2026-11-21 22:37:41.075000",
+        "end": "2026-11-21 23:03:38.188000",
+        "seconds": 1557.113,
+        "stage": "家具布置",
+        "start_line": 1200,
+        "end_line": 1205
+      },
+      {
+        "asset": "sideboard-f85da8393b46",
+        "shard": "data/objects-00024.tar",
+        "start": "2026-11-21 23:03:48.144000",
+        "end": "2026-11-21 23:33:47.022000",
+        "seconds": 1798.878,
+        "stage": "家具布置",
+        "start_line": 1207,
+        "end_line": 1210
+      },
+      {
+        "asset": "floor_lamp-a7834c6eaab2",
+        "shard": "data/objects-00013.tar",
+        "start": "2026-11-21 23:33:49.926000",
+        "end": "2026-11-22 00:01:25.744000",
+        "seconds": 1655.818,
+        "stage": "家具布置",
+        "start_line": 1212,
+        "end_line": 1215
+      },
+      {
+        "asset": "console_table-3ba49396b4e6",
+        "shard": "data/objects-00007.tar",
+        "start": "2026-11-22 00:04:23.252000",
+        "end": "2026-11-22 00:33:44.365000",
+        "seconds": 1761.113,
+        "stage": "家具布置",
+        "start_line": 1540,
+        "end_line": 1545
+      },
+      {
+        "asset": "painting-c53689569ff3",
+        "shard": "data/objects-00009.tar",
+        "start": "2026-11-22 00:41:41.780000",
+        "end": "2026-11-22 01:10:27.002000",
+        "seconds": 1725.222,
+        "stage": "墙面物体",
+        "start_line": 2133,
+        "end_line": 2138
+      },
+      {
+        "asset": "canvas_panel-d10dc5c13ae7",
+        "shard": "data/objects-00015.tar",
+        "start": "2026-11-22 01:10:38.552000",
+        "end": "2026-11-22 01:39:34.589000",
+        "seconds": 1736.037,
+        "stage": "墙面物体",
+        "start_line": 2140,
+        "end_line": 2145
+      },
+      {
+        "asset": "botanical_print-4d7847b3f786",
+        "shard": "data/objects-00027.tar",
+        "start": "2026-11-22 01:39:37.121000",
+        "end": "2026-11-22 01:53:59.714000",
+        "seconds": 862.593,
+        "stage": "墙面物体",
+        "start_line": 2147,
+        "end_line": 2152
+      },
+      {
+        "asset": "art_print-56847f244e9e",
+        "shard": "data/objects-00020.tar",
+        "start": "2026-11-22 01:54:10.273000",
+        "end": "2026-11-22 02:21:06.117000",
+        "seconds": 1615.844,
+        "stage": "墙面物体",
+        "start_line": 2159,
+        "end_line": 2164
+      },
+      {
+        "asset": "flush_mount-fd6b8826f7b3",
+        "shard": "data/objects-00018.tar",
+        "start": "2026-11-22 02:27:41.590000",
+        "end": "2026-11-22 02:54:57.976000",
+        "seconds": 1636.386,
+        "stage": "天花板物体",
+        "start_line": 2637,
+        "end_line": 2642
+      },
+      {
+        "asset": "pendant_light-6f77dad3f701",
+        "shard": "data/objects-00002.tar",
+        "start": "2026-11-22 02:55:05.724000",
+        "end": "2026-11-22 03:21:37.386000",
+        "seconds": 1591.662,
+        "stage": "天花板物体",
+        "start_line": 2647,
+        "end_line": 2652
+      },
+      {
+        "asset": "pendant_light-2f37badeb099",
+        "shard": "data/objects-00014.tar",
+        "start": "2026-11-22 03:22:08.158000",
+        "end": "2026-11-22 04:00:47.263000",
+        "seconds": 2319.105,
+        "stage": "天花板物体",
+        "start_line": 2664,
+        "end_line": 2669
+      },
+      {
+        "asset": "salad_plate-4ed82d8265f0",
+        "shard": "data/objects-00023.tar",
+        "start": "2026-11-22 04:07:10.212000",
+        "end": "2026-11-22 04:33:17.669000",
+        "seconds": 1567.457,
+        "stage": "小物体",
+        "start_line": 3114,
+        "end_line": 3119
+      },
+      {
+        "asset": "dinner_fork-63b6113983c1",
+        "shard": "data/objects-00012.tar",
+        "start": "2026-11-22 04:33:23.866000",
+        "end": "2026-11-22 05:01:12.898000",
+        "seconds": 1669.032,
+        "stage": "小物体",
+        "start_line": 3193,
+        "end_line": 3198
+      },
+      {
+        "asset": "pink_rose_stem-32c3eb0092f7",
+        "shard": "data/objects-00016.tar",
+        "start": "2026-11-22 05:01:46.081000",
+        "end": "2026-11-22 05:26:32.083000",
+        "seconds": 1486.002,
+        "stage": "小物体",
+        "start_line": 3302,
+        "end_line": 3307
+      },
+      {
+        "asset": "wine_glass-180bbe485c54",
+        "shard": "data/objects-00006.tar",
+        "start": "2026-11-22 05:55:43.257000",
+        "end": "2026-11-22 06:22:17.887000",
+        "seconds": 1594.63,
+        "stage": "小物体",
+        "start_line": 4554,
+        "end_line": 4559
+      },
+      {
+        "asset": "candlestick_holder-444bc21dbf7a",
+        "shard": "data/objects-00022.tar",
+        "start": "2026-11-22 06:22:20.766000",
+        "end": "2026-11-22 06:48:34.049000",
+        "seconds": 1573.283,
+        "stage": "小物体",
+        "start_line": 4561,
+        "end_line": 4564
+      },
+      {
+        "asset": "coffee_table_book-0213f39131ce",
+        "shard": "data/objects-00001.tar",
+        "start": "2026-11-22 07:01:04.401000",
+        "end": "2026-11-22 07:29:24.190000",
+        "seconds": 1699.789,
+        "stage": "小物体",
+        "start_line": 5332,
+        "end_line": 5337
+      }
+    ],
+    "counts": {
+      "wall": 4,
+      "furniture": 17,
+      "wall_mounted": 5,
+      "ceiling_mounted": 7,
+      "manipuland": 63
+    },
+    "object_count": 96,
+    "collision_compute_count": 47,
+    "collision_compute_seconds": 728.41,
+    "collision_reuse": 0,
+    "drake_reuse": 0,
+    "blender_reuse": 0,
+    "batch4": 0,
+    "windows": {
+      "户型设计": [
+        "2026-11-21 22:03:13.909877",
+        "2026-11-21 22:08:52.296000"
+      ],
+      "家具布置": [
+        "2026-11-21 22:08:52.297965",
+        "2026-11-22 00:38:31.123000"
+      ],
+      "墙面物体": [
+        "2026-11-22 00:40:24.171533",
+        "2026-11-22 02:26:27.462000"
+      ],
+      "天花板物体": [
+        "2026-11-22 02:26:41.336594",
+        "2026-11-22 04:04:31.332000"
+      ],
+      "小物体": [
+        "2026-11-22 04:04:46.334676",
+        "2026-11-22 07:31:02.788000"
+      ]
+    }
+  },
+  "new": {
+    "run": "2026-11-24/13-29-54",
+    "stages_seconds": {
+      "户型设计": 272.285852,
+      "家具布置": 369.911855,
+      "墙面物体": 515.437477,
+      "天花板物体": 311.317644,
+      "小物体": 1955.637071,
+      "最终物理后处理": 584.13,
+      "衔接、阶段保存与导出等": 303.76007100000015
+    },
+    "download_estimates_seconds": {
+      "户型设计": 0.0,
+      "家具布置": 0.0,
+      "墙面物体": 0.0,
+      "天花板物体": 0.0,
+      "小物体": 0.0,
+      "最终物理后处理": 0.0,
+      "衔接、阶段保存与导出等": 0.0
+    },
+    "total_seconds": 4312.47997,
+    "api_success_by_stage": {
+      "户型设计": 55,
+      "家具布置": 55,
+      "墙面物体": 47,
+      "天花板物体": 32,
+      "小物体": 81
+    },
+    "api_success_scene_log": 270,
+    "api_success_experiment_log": 215,
+    "sources": {
+      "户型设计": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 1208,
+        "record": "2026-11-24 13:34:34,351 - scenesmith.experiments.indoor_scene_generation - INFO - House layout generated in 0:04:32.285852"
+      },
+      "家具布置": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 1756,
+        "record": "2026-11-24 13:40:44,264 - scenesmith.experiments.indoor_scene_generation - INFO - Furniture added to room dining_room in 0:06:09.911855"
+      },
+      "墙面物体": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 2333,
+        "record": "2026-11-24 13:50:47,454 - scenesmith.experiments.indoor_scene_generation - INFO - Wall objects added to room dining_room in 0:08:35.437477"
+      },
+      "天花板物体": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 2709,
+        "record": "2026-11-24 13:56:13,873 - scenesmith.experiments.indoor_scene_generation - INFO - Ceiling objects added to room dining_room in 0:05:11.317644"
+      },
+      "小物体": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 4274,
+        "record": "2026-11-24 14:29:04,940 - scenesmith.experiments.indoor_scene_generation - INFO - Manipulands added to room dining_room in 0:32:35.637071"
+      },
+      "最终物理后处理": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 4284,
+        "record": "2026-11-24 14:38:49,189 - scenesmith.experiments.indoor_scene_generation - INFO - Final post-processing completed for room dining_room in 584.13 seconds"
+      },
+      "合计": {
+        "log": "outputs/2026-11-24/13-29-54/experiment.log",
+        "line": 4338,
+        "record": "2026-11-24 14:41:54,544 - scenesmith.experiments.indoor_scene_generation - INFO - Scene generation completed successfully in 1:11:52.479970"
+      }
+    },
+    "download_intervals": [],
+    "counts": {
+      "wall": 4,
+      "furniture": 15,
+      "wall_mounted": 6,
+      "ceiling_mounted": 6,
+      "manipuland": 57
+    },
+    "object_count": 88,
+    "collision_compute_count": 16,
+    "collision_compute_seconds": 182.67000000000002,
+    "collision_reuse": 12,
+    "drake_reuse": 0,
+    "blender_reuse": 6,
+    "batch4": 8,
+    "windows": {
+      "户型设计": [
+        "2026-11-24 13:30:02.065148",
+        "2026-11-24 13:34:34.351000"
+      ],
+      "家具布置": [
+        "2026-11-24 13:34:34.352145",
+        "2026-11-24 13:40:44.264000"
+      ],
+      "墙面物体": [
+        "2026-11-24 13:42:12.016523",
+        "2026-11-24 13:50:47.454000"
+      ],
+      "天花板物体": [
+        "2026-11-24 13:51:02.555356",
+        "2026-11-24 13:56:13.873000"
+      ],
+      "小物体": [
+        "2026-11-24 13:56:29.302929",
+        "2026-11-24 14:29:04.940000"
+      ]
+    }
+  },
+  "functions": [
+    {
+      "reference": "S01",
+      "file": "main.py",
+      "function": "run",
+      "line": 104
+    },
+    {
+      "reference": "S02",
+      "file": "main.py",
+      "function": "run_local",
+      "line": 30
+    },
+    {
+      "reference": "S03",
+      "file": "scenesmith/experiments/base_experiment.py",
+      "function": "BaseExperiment.exec_task",
+      "line": 375
+    },
+    {
+      "reference": "S04",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "IndoorSceneGenerationExperiment.generate_scenes",
+      "line": 2016
+    },
+    {
+      "reference": "S05",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "IndoorSceneGenerationExperiment._start_materials_server",
+      "line": 1602
+    },
+    {
+      "reference": "S06",
+      "file": "scenesmith/agent_utils/materials_retrieval_server/server_manager.py",
+      "function": "MaterialsRetrievalServer.start",
+      "line": 84
+    },
+    {
+      "reference": "S07",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._create_planner_tools",
+      "line": 674
+    },
+    {
+      "reference": "S08",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._request_initial_design_impl",
+      "line": 1020
+    },
+    {
+      "reference": "S09",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._request_critique_impl",
+      "line": 773
+    },
+    {
+      "reference": "S10",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._request_design_change_impl",
+      "line": 924
+    },
+    {
+      "reference": "S11",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._finalize_scene_and_scores",
+      "line": 490
+    },
+    {
+      "reference": "S12",
+      "file": "scenesmith/utils/llm_provider.py",
+      "function": "agent_model",
+      "line": 36
+    },
+    {
+      "reference": "S13",
+      "file": "scenesmith/agent_utils/vlm_service.py",
+      "function": "VLMService.create_completion",
+      "line": 34
+    },
+    {
+      "reference": "S14",
+      "file": "scenesmith/agent_utils/turn_trimming_session.py",
+      "function": "TurnTrimmingSession._summarize_turn",
+      "line": 389
+    },
+    {
+      "reference": "S15",
+      "file": "scenesmith/agent_utils/base_stateful_agent.py",
+      "function": "BaseStatefulAgent._run_critic_with_retries",
+      "line": 878
+    },
+    {
+      "reference": "S16",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "_generate_floor_plan_worker",
+      "line": 1027
+    },
+    {
+      "reference": "S17",
+      "file": "scenesmith/floor_plan_agents/stateful_floor_plan_agent.py",
+      "function": "StatefulFloorPlanAgent.generate_house_layout",
+      "line": 630
+    },
+    {
+      "reference": "S18",
+      "file": "scenesmith/floor_plan_agents/tools/floor_plan_tools.py",
+      "function": "FloorPlanTools._generate_room_specs_impl",
+      "line": 484
+    },
+    {
+      "reference": "S19",
+      "file": "scenesmith/floor_plan_agents/tools/floor_plan_tools.py",
+      "function": "FloorPlanTools._get_material_impl",
+      "line": 1105
+    },
+    {
+      "reference": "S20",
+      "file": "scenesmith/floor_plan_agents/tools/floor_plan_tools.py",
+      "function": "FloorPlanTools._set_room_materials_impl",
+      "line": 1130
+    },
+    {
+      "reference": "S21",
+      "file": "scenesmith/floor_plan_agents/stateful_floor_plan_agent.py",
+      "function": "StatefulFloorPlanAgent._generate_all_room_geometries",
+      "line": 727
+    },
+    {
+      "reference": "S22",
+      "file": "scenesmith/floor_plan_agents/tools/materials_resolver.py",
+      "function": "MaterialsResolver.get_material",
+      "line": 70
+    },
+    {
+      "reference": "S23",
+      "file": "scenesmith/agent_utils/materials_retrieval_server/retrieval.py",
+      "function": "MaterialsRetriever.retrieve",
+      "line": 82
+    },
+    {
+      "reference": "S24",
+      "file": "scenesmith/agent_utils/clip_embeddings.py",
+      "function": "get_text_embedding",
+      "line": 64
+    },
+    {
+      "reference": "S25",
+      "file": "scenesmith/floor_plan_agents/tools/wall_geometry.py",
+      "function": "apply_pbr_material",
+      "line": 26
+    },
+    {
+      "reference": "S26",
+      "file": "scenesmith/agent_utils/asset_manager.py",
+      "function": "AssetManager.generate_assets",
+      "line": 1035
+    },
+    {
+      "reference": "S27",
+      "file": "scenesmith/agent_utils/asset_manager.py",
+      "function": "AssetManager._retrieve_sam3d_objects",
+      "line": 1074
+    },
+    {
+      "reference": "S28",
+      "file": "scenesmith/agent_utils/sam3d_objects.py",
+      "function": "Sam3DObjects.search",
+      "line": 102
+    },
+    {
+      "reference": "S29",
+      "file": "scenesmith/agent_utils/sam3d_objects.py",
+      "function": "Sam3DObjects.select",
+      "line": 140
+    },
+    {
+      "reference": "S30",
+      "file": "scenesmith/agent_utils/sam3d_objects.py",
+      "function": "Sam3DObjects.materialize",
+      "line": 206
+    },
+    {
+      "reference": "S31",
+      "file": "scenesmith/agent_utils/sam3d_objects.py",
+      "function": "Sam3DObjects.copy_to",
+      "line": 272
+    },
+    {
+      "reference": "S32",
+      "file": "scenesmith/agent_utils/asset_manager.py",
+      "function": "AssetManager._create_scene_object",
+      "line": 2217
+    },
+    {
+      "reference": "S33",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "_generate_room",
+      "line": 501
+    },
+    {
+      "reference": "S34",
+      "file": "scenesmith/furniture_agents/stateful_furniture_agent.py",
+      "function": "StatefulFurnitureAgent.add_furniture",
+      "line": 261
+    },
+    {
+      "reference": "S35",
+      "file": "scenesmith/furniture_agents/tools/furniture_tools.py",
+      "function": "FurnitureTools._generate_assets_impl",
+      "line": 883
+    },
+    {
+      "reference": "S36",
+      "file": "scenesmith/furniture_agents/tools/furniture_tools.py",
+      "function": "FurnitureTools._add_furniture_to_scene_impl",
+      "line": 405
+    },
+    {
+      "reference": "S37",
+      "file": "scenesmith/wall_agents/stateful_wall_agent.py",
+      "function": "StatefulWallAgent.add_wall_objects",
+      "line": 402
+    },
+    {
+      "reference": "S38",
+      "file": "scenesmith/wall_agents/stateful_wall_agent.py",
+      "function": "StatefulWallAgent._run_wall_workflow",
+      "line": 359
+    },
+    {
+      "reference": "S39",
+      "file": "scenesmith/wall_agents/tools/wall_tools.py",
+      "function": "WallTools._place_wall_object_impl",
+      "line": 436
+    },
+    {
+      "reference": "S40",
+      "file": "scenesmith/ceiling_agents/stateful_ceiling_agent.py",
+      "function": "StatefulCeilingAgent.add_ceiling_objects",
+      "line": 402
+    },
+    {
+      "reference": "S41",
+      "file": "scenesmith/ceiling_agents/stateful_ceiling_agent.py",
+      "function": "StatefulCeilingAgent._run_ceiling_workflow",
+      "line": 359
+    },
+    {
+      "reference": "S42",
+      "file": "scenesmith/manipuland_agents/stateful_manipuland_agent.py",
+      "function": "StatefulManipulandAgent.add_manipulands",
+      "line": 681
+    },
+    {
+      "reference": "S43",
+      "file": "scenesmith/manipuland_agents/stateful_manipuland_agent.py",
+      "function": "StatefulManipulandAgent._analyze_furniture_for_placement",
+      "line": 858
+    },
+    {
+      "reference": "S44",
+      "file": "scenesmith/agent_utils/scene_analyzer.py",
+      "function": "SceneAnalyzer.analyze_furniture_for_manipulands",
+      "line": 267
+    },
+    {
+      "reference": "S45",
+      "file": "scenesmith/agent_utils/scene_analyzer.py",
+      "function": "SceneAnalyzer.select_context_furniture",
+      "line": 411
+    },
+    {
+      "reference": "S46",
+      "file": "scenesmith/agent_utils/room.py",
+      "function": "extract_and_propagate_support_surfaces",
+      "line": 1653
+    },
+    {
+      "reference": "S47",
+      "file": "scenesmith/agent_utils/support_surface_extraction.py",
+      "function": "extract_support_surfaces_from_mesh",
+      "line": 1004
+    },
+    {
+      "reference": "S48",
+      "file": "scenesmith/manipuland_agents/stateful_manipuland_agent.py",
+      "function": "StatefulManipulandAgent._setup_furniture_context",
+      "line": 528
+    },
+    {
+      "reference": "S49",
+      "file": "scenesmith/manipuland_agents/stateful_manipuland_agent.py",
+      "function": "StatefulManipulandAgent._run_furniture_workflow",
+      "line": 617
+    },
+    {
+      "reference": "S50",
+      "file": "scenesmith/manipuland_agents/tools/manipuland_tools.py",
+      "function": "ManipulandTools._place_manipuland_on_surface_impl",
+      "line": 988
+    },
+    {
+      "reference": "S51",
+      "file": "scenesmith/manipuland_agents/tools/manipuland_tools.py",
+      "function": "ManipulandTools._create_stack_impl",
+      "line": 1761
+    },
+    {
+      "reference": "S52",
+      "file": "scenesmith/manipuland_agents/tools/manipuland_tools.py",
+      "function": "ManipulandTools._fill_container_impl",
+      "line": 1788
+    },
+    {
+      "reference": "S53",
+      "file": "scenesmith/agent_utils/physical_feasibility.py",
+      "function": "apply_per_furniture_postprocessing",
+      "line": 1668
+    },
+    {
+      "reference": "S54",
+      "file": "scenesmith/agent_utils/physics_tools.py",
+      "function": "check_physics_violations",
+      "line": 157
+    },
+    {
+      "reference": "S55",
+      "file": "scenesmith/agent_utils/physics_validation.py",
+      "function": "compute_scene_collisions",
+      "line": 157
+    },
+    {
+      "reference": "S56",
+      "file": "scenesmith/agent_utils/physical_feasibility.py",
+      "function": "apply_physical_feasibility_postprocessing",
+      "line": 1548
+    },
+    {
+      "reference": "S57",
+      "file": "scenesmith/agent_utils/physical_feasibility.py",
+      "function": "apply_non_penetration_projection",
+      "line": 761
+    },
+    {
+      "reference": "S58",
+      "file": "scenesmith/agent_utils/physical_feasibility.py",
+      "function": "solve_non_penetration_ik",
+      "line": 516
+    },
+    {
+      "reference": "S59",
+      "file": "scenesmith/agent_utils/physical_feasibility.py",
+      "function": "apply_forward_simulation",
+      "line": 1327
+    },
+    {
+      "reference": "S60",
+      "file": "scenesmith/agent_utils/rendering_manager.py",
+      "function": "RenderingManager.render_scene",
+      "line": 71
+    },
+    {
+      "reference": "S61",
+      "file": "scenesmith/agent_utils/rendering.py",
+      "function": "render_scene_for_agent_observation",
+      "line": 881
+    },
+    {
+      "reference": "S62",
+      "file": "scenesmith/agent_utils/drake_utils.py",
+      "function": "create_drake_plant_and_scene_graph_from_scene",
+      "line": 29
+    },
+    {
+      "reference": "S63",
+      "file": "scenesmith/agent_utils/blender/renderer.py",
+      "function": "BlenderRenderer._setup_overlay_rendering",
+      "line": 2428
+    },
+    {
+      "reference": "S64",
+      "file": "scenesmith/utils/logging.py",
+      "function": "ConsoleLogger.log_scene",
+      "line": 308
+    },
+    {
+      "reference": "S65",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "_export_scene_blend_file",
+      "line": 222
+    },
+    {
+      "reference": "S66",
+      "file": "scenesmith/agent_utils/rendering.py",
+      "function": "save_scene_as_blend",
+      "line": 1410
+    },
+    {
+      "reference": "S67",
+      "file": "scenesmith/agent_utils/blender/renderer.py",
+      "function": "BlenderRenderer.save_blend_file",
+      "line": 2822
+    },
+    {
+      "reference": "S68",
+      "file": "scenesmith/agent_utils/house.py",
+      "function": "HouseScene.assemble",
+      "line": 1337
+    },
+    {
+      "reference": "S69",
+      "file": "scenesmith/agent_utils/rendering.py",
+      "function": "save_directive_as_blend",
+      "line": 1504
+    },
+    {
+      "reference": "S70",
+      "file": "scenesmith/agent_utils/performance_cache.py",
+      "function": "cache_collision_results",
+      "line": 75
+    },
+    {
+      "reference": "S71",
+      "file": "scenesmith/agent_utils/performance_cache.py",
+      "function": "scene_fingerprint",
+      "line": 21
+    },
+    {
+      "reference": "S72",
+      "file": "scenesmith/agent_utils/performance_cache.py",
+      "function": "collision_query",
+      "line": 110
+    },
+    {
+      "reference": "S73",
+      "file": "scenesmith/agent_utils/rendering.py",
+      "function": "_blend_export_server",
+      "line": 86
+    },
+    {
+      "reference": "S74",
+      "file": "scenesmith/agent_utils/rendering.py",
+      "function": "cleanup_exports_after",
+      "line": 73
+    },
+    {
+      "reference": "S75",
+      "file": "scenesmith/experiments/indoor_scene_generation.py",
+      "function": "_copy_checkpoint_for_stage",
+      "line": 360
+    }
+  ],
+  "source_sha256": {
+    "main.py": "3032ae0d73c2e3ada8502aa2c610f3bd2fdeeaeb1a4e7705103388dc95e40cd8",
+    "scenesmith/experiments/base_experiment.py": "cb3e5095654485f9572e8c2c75f56f43c701079db53db0780542fdc94a4921d0",
+    "scenesmith/experiments/indoor_scene_generation.py": "a3530bae380e1aa6c9f6629eec8e3fdc4a1141d6746b8e6cd6655d61470c413c",
+    "scenesmith/agent_utils/materials_retrieval_server/server_manager.py": "1459d81728ca5dce3c5174f14087b52cef9d3cf1318971fbc7d03f19294a3549",
+    "scenesmith/agent_utils/base_stateful_agent.py": "fb6f71c606872ba5b27d63c81c4dbfa38ce469c631248394786ff13b7219a9da",
+    "scenesmith/utils/llm_provider.py": "e040511d794107f87f581dffdef0df19e2ac9f1605d2b7e54a0f13e73d8fb1fc",
+    "scenesmith/agent_utils/vlm_service.py": "4ee6ac69ad010d08f2078742ca4c1bd0148f7a12f248ee12863cbf0508315fb7",
+    "scenesmith/agent_utils/turn_trimming_session.py": "9ad6651d96b059a449bbcdbb541b9fe4bb802ceb9ef3bd5caeb949c674c08557",
+    "scenesmith/floor_plan_agents/stateful_floor_plan_agent.py": "d55583dd7b3a3091328a899002d72a229e3639db56e7864f84e330a4f8f8847e",
+    "scenesmith/floor_plan_agents/tools/floor_plan_tools.py": "21ef58b84dbc0106403c3b6b0b62b842ee95229a725df2ebee7ad2debf5b433e",
+    "scenesmith/floor_plan_agents/tools/materials_resolver.py": "b7d5bc92bb3ec444d1d169fda64552ea3e3ab8a64a3da3ef893ec979d61e1b7c",
+    "scenesmith/agent_utils/materials_retrieval_server/retrieval.py": "ee6fb62eefa90ec741913fafd686b13bd1b2952509f5b3bfdd98670bf03ee9e7",
+    "scenesmith/agent_utils/clip_embeddings.py": "13b7f3490822062fee0176943c604e6ff7f19cbe17c23e72eae554431074e534",
+    "scenesmith/floor_plan_agents/tools/wall_geometry.py": "6fe642f9f535e1c538ce4821dc568495c8bdde75ff6973af591b98bb595dd075",
+    "scenesmith/agent_utils/asset_manager.py": "2c5e7a1213881fbd0aef2622edfed00eb32fd3f1d9fae35486956630195737cd",
+    "scenesmith/agent_utils/sam3d_objects.py": "551c94f5a271b5917d5e0c0dbe5d6aa4a4c03aae88ba5120b622a588c8857167",
+    "scenesmith/furniture_agents/stateful_furniture_agent.py": "c60de8ac1ec47a7d72072914bb3580fbfadd466354df36892a70d89b26600a1f",
+    "scenesmith/furniture_agents/tools/furniture_tools.py": "75912ba47c840c33dbcfecc47e07a970499e9da547a13c0b0c44c93281ce4f42",
+    "scenesmith/wall_agents/stateful_wall_agent.py": "f7c0a8bd5ee18abb99281453e7881d1834d7f6c8976ae2ccbbb2821b8ea4a6f0",
+    "scenesmith/wall_agents/tools/wall_tools.py": "acbd294da7b94c90e446339948273221623b87e61a0c9a2c8b24be6fcea4af3a",
+    "scenesmith/ceiling_agents/stateful_ceiling_agent.py": "63bbc4f1519430140839d35be7f1d391f66433f0c1b212facb03798d0a91cbfa",
+    "scenesmith/manipuland_agents/stateful_manipuland_agent.py": "cb088badde4b12c7379a5c189943c1c90fb47d77c3c1591cc8f937d0d3c37448",
+    "scenesmith/agent_utils/scene_analyzer.py": "562af4b7987a3e4193bb62e937474482d5c26ca10576d41d4301e34bfc010c72",
+    "scenesmith/agent_utils/room.py": "be22ec4d975ff00f5f8330b1895fe51c925f37938ed5486e0f3d4019a48f6f0e",
+    "scenesmith/agent_utils/support_surface_extraction.py": "4be277f2289a2a0ca4f51323a3c38b2da9029f45ab8ea9daacda8328149cbeb0",
+    "scenesmith/manipuland_agents/tools/manipuland_tools.py": "38c570cbde5484f6d00ea794aadc374e3772e75b87deb4b1b583801a67e3d940",
+    "scenesmith/agent_utils/physical_feasibility.py": "ba6202673840a4b875c69790c06e2956af43cfe3436a22eade59b85f72d178b4",
+    "scenesmith/agent_utils/physics_tools.py": "1d2ab13658301fdeab0ad171ada0f05bd11e6263688d89be79e2e50a7cf3516f",
+    "scenesmith/agent_utils/physics_validation.py": "d15a891b7bd3fa5580f36e9feff94056b12d611d21a28b1adf8e13f4c8044e52",
+    "scenesmith/agent_utils/rendering_manager.py": "c47e205527e7c378f8f80e0075593cd6bbc62c27f890ab1534921b8b52349abc",
+    "scenesmith/agent_utils/rendering.py": "d6303899fd6eb424dc4813b0d747d94fdf495faf1749055ea666ee83a57e4c15",
+    "scenesmith/agent_utils/drake_utils.py": "66776f068876996ca918628c3978b46d074199f477e5c0c9e4f621cd4005d48b",
+    "scenesmith/agent_utils/blender/renderer.py": "ed212fbc88faa3b0c97da4792d33733c1b650952863c0f8cd3a646b2ab26dc3e",
+    "scenesmith/utils/logging.py": "53c80f958af60291a39a41e472051eb3b960cb4c4d6a2ba70e5f8e0d75695619",
+    "scenesmith/agent_utils/house.py": "b092c37920feb072a728559564dab25afeac62c6bde60c691eb3ccd920318725",
+    "scenesmith/agent_utils/performance_cache.py": "c546268012f02ed6fcba8a6dfa09b8aa5f478b98e29814bb9edba88436f37729"
+  }
+}

@@ -33,6 +33,11 @@ pipeline:
   stop_stage: "manipuland"  # Options: "floor_plan", "furniture", "wall_mounted", "manipuland"
   # Path to source experiment dir (e.g., "outputs/2025-12-21/10-30-45")
   resume_from_path: null
+  # Resume only furniture critique/post-processing from a saved layout.
+  # Requires start_stage=furniture and resume_from_path.
+  furniture_review_only: false
+  # When resuming furniture, load completed rooms and generate only unfinished ones.
+  reuse_completed_rooms: false
   # Parallelize rooms within a house (mutually exclusive with num_workers > 1).
   parallel_rooms: false
   # Max concurrent rooms when parallel_rooms=true.
@@ -59,6 +64,11 @@ objaverse_retrieval_server:
   port: 7009
 
 # Materials retrieval server settings
+performance:
+  cache_collisions: false
+  reuse_collision_drake: false
+  reuse_blender_exports: false
+
 materials_retrieval_server:
   host: "127.0.0.1"
   port: 7008

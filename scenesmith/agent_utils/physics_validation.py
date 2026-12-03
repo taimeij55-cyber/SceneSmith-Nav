@@ -19,6 +19,7 @@ from scenesmith.agent_utils.drake_utils import (
     create_drake_plant_and_scene_graph_from_scene,
 )
 from scenesmith.agent_utils.room import AgentType, ObjectType, RoomScene, UniqueID
+from scenesmith.agent_utils.performance_cache import cache_collision_results, collision_query
 
 console_logger = logging.getLogger(__name__)
 
@@ -152,6 +153,7 @@ def _compute_relevant_objects_for_collision(
     return relevant_objects
 
 
+@cache_collision_results
 def compute_scene_collisions(
     scene: RoomScene,
     penetration_threshold: float = 0.001,
@@ -198,21 +200,24 @@ def compute_scene_collisions(
     # This allows broadphase query to detect all collisions.
     # weld_furniture=False makes furniture free, and free_mounted_objects_for_collision=True
     # also makes wall-mounted and ceiling-mounted objects free for collision detection.
-    builder = DiagramBuilder()
-    _, scene_graph = create_drake_plant_and_scene_graph_from_scene(
-        scene=scene,
-        builder=builder,
-        include_objects=include_objects,
-        weld_furniture=False,
-        free_mounted_objects_for_collision=True,
-    )
-    diagram = builder.Build()
-    context = diagram.CreateDefaultContext()
+    def build_collision_query():
+        builder = DiagramBuilder()
+        _, scene_graph = create_drake_plant_and_scene_graph_from_scene(
+            scene=scene,
+            builder=builder,
+            include_objects=include_objects,
+            weld_furniture=False,
+            free_mounted_objects_for_collision=True,
+        )
+        diagram = builder.Build()
+        context = diagram.CreateDefaultContext()
+        scene_graph_context = scene_graph.GetMyContextFromRoot(context)
+        query = scene_graph.get_query_output_port().Eval(scene_graph_context)
+        # Keep the diagram and context alive for the lifetime of the query.
+        return diagram, context, query
 
-    # Get query object for collision detection.
-    scene_graph_context = scene_graph.GetMyContextFromRoot(context)
-    query_object: QueryObject = scene_graph.get_query_output_port().Eval(
-        scene_graph_context
+    diagram, context, query_object = collision_query(
+        scene, include_objects, build_collision_query
     )
 
     # Use broadphase collision detection (all objects are free bodies now).

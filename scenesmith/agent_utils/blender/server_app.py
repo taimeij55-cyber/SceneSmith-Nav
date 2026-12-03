@@ -528,8 +528,14 @@ class BlenderRenderApp(flask.Flask):
 
             params = self._parse_params(request=flask.request)
             output_path = Path(self._blend_config["output_path"])
+            glb_output_raw = self._blend_config.get("glb_output_path")
+            glb_output_path = Path(glb_output_raw) if glb_output_raw else None
 
-            self._blender.save_blend_file(params=params, output_path=output_path)
+            self._blender.save_blend_file(
+                params=params,
+                output_path=output_path,
+                glb_output_path=glb_output_path,
+            )
 
             total_time = time.time() - request_start
             console_logger.info(

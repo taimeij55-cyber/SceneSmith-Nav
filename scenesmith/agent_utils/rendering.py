@@ -1,12 +1,15 @@
 import atexit
 import copy
+import functools
 import logging
 import os
 import sys
 import tempfile
 import time
+import threading
 
 from collections import defaultdict
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +50,71 @@ from scenesmith.agent_utils.room import (
 from scenesmith.utils.geometry_utils import compute_aabb_corners
 
 console_logger = logging.getLogger(__name__)
+
+_export_server_lock = threading.RLock()
+_export_server_state = {}
+
+
+def _discard_export_server(server):
+    if _export_server_state.get("server") is server:
+        _export_server_state.clear()
+    if server.is_running():
+        server.stop()
+
+
+def _cleanup_export_server():
+    if _export_server_state.get("pid") == os.getpid():
+        _discard_export_server(_export_server_state["server"])
+
+
+atexit.register(_cleanup_export_server)
+
+
+def cleanup_exports_after(function):
+    """Also clean up in process-pool workers, which may not execute atexit."""
+    @functools.wraps(function)
+    def wrapped(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        finally:
+            with _export_server_lock:
+                _cleanup_export_server()
+    return wrapped
+
+
+@contextmanager
+def _blend_export_server(**settings):
+    """Serialize exports and reuse only the server process, never scene contents."""
+    reuse = os.environ.get("SCENESMITH_REUSE_BLENDER_EXPORTS") == "1"
+    with _export_server_lock:
+        key = (os.getpid(), tuple(sorted(settings.items())))
+        server = None
+        if reuse and _export_server_state.get("key") == key:
+            server = _export_server_state["server"]
+            if not server.is_running():
+                _discard_export_server(server)
+                server = None
+        if server is None:
+            _cleanup_export_server()
+            server = BlenderServer(**settings)
+            try:
+                server.start()
+                server.wait_until_ready()
+            except BaseException:
+                _discard_export_server(server)
+                raise
+            if reuse:
+                _export_server_state.update(key=key, pid=os.getpid(), server=server)
+        else:
+            console_logger.info("Reusing Blender export server")
+        try:
+            yield server
+        except BaseException:
+            _discard_export_server(server)
+            raise
+        finally:
+            if not reuse:
+                _discard_export_server(server)
 
 
 # Track virtual display for cleanup on process exit.
@@ -1369,16 +1437,12 @@ def save_scene_as_blend(
 
     console_logger.info(f"Exporting scene to .blend file: {output_path}")
 
-    server = BlenderServer(
+    with _blend_export_server(
         host=blender_server_host,
         port_range=blender_server_port_range,
         server_startup_delay=server_startup_delay,
         port_cleanup_delay=port_cleanup_delay,
-    )
-    server.start()
-    server.wait_until_ready()
-
-    try:
+    ) as server:
         # Configure server for blend export.
         config_url = f"{server.get_url()}/set_blend_config"
         config_payload = {"output_path": str(output_path.absolute())}
@@ -1435,9 +1499,6 @@ def save_scene_as_blend(
         console_logger.info(f"Successfully saved .blend file to {output_path}")
         return output_path
 
-    finally:
-        if server.is_running():
-            server.stop()
 
 
 def save_directive_as_blend(
@@ -1449,6 +1510,7 @@ def save_directive_as_blend(
     port_cleanup_delay: float = 0.1,
     scene_dir: Path | None = None,
     max_retries: int = 3,
+    glb_output_path: Path | None = None,
 ) -> Path:
     """Export a Drake model directive to a .blend file.
 
@@ -1478,19 +1540,17 @@ def save_directive_as_blend(
     console_logger.info(f"Exporting directive to .blend file: {output_path}")
 
     for attempt in range(max_retries):
-        server = BlenderServer(
+        with _blend_export_server(
             host=blender_server_host,
             port_range=blender_server_port_range,
             server_startup_delay=server_startup_delay,
             port_cleanup_delay=port_cleanup_delay,
-        )
-        server.start()
-        server.wait_until_ready()
-
-        try:
-            # Configure server for blend export.
+        ) as server:
+            # Configure server for blend (and optional GLB) export.
             config_url = f"{server.get_url()}/set_blend_config"
             config_payload = {"output_path": str(output_path.absolute())}
+            if glb_output_path is not None:
+                config_payload["glb_output_path"] = str(glb_output_path.absolute())
 
             response = requests.post(config_url, json=config_payload, timeout=10)
             if response.status_code != 200:
@@ -1534,8 +1594,14 @@ def save_directive_as_blend(
             # Trigger glTF export to /save_blend endpoint.
             _ = diagram.GetOutputPort("rgba_image").Eval(context)
 
-            if output_path.exists():
+            if output_path.exists() and (
+                glb_output_path is None or glb_output_path.exists()
+            ):
                 console_logger.info(f"Successfully saved .blend file to {output_path}")
+                if glb_output_path is not None:
+                    console_logger.info(
+                        f"Successfully saved .glb file to {glb_output_path}"
+                    )
                 return output_path
 
             # File not created - server likely crashed during export.
@@ -1544,10 +1610,8 @@ def save_directive_as_blend(
                     f"Blend export failed (file not created), "
                     f"retrying ({attempt + 1}/{max_retries})"
                 )
+                _discard_export_server(server)
                 continue
 
             raise RuntimeError(f"Blend file was not created at {output_path}")
 
-        finally:
-            if server.is_running():
-                server.stop()

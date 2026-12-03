@@ -1,0 +1,22 @@
+[
+  {
+    "id": "scene_01_living_room",
+    "prompt": "从客厅直走，在书架前面停下。"
+  },
+  {
+    "id": "scene_02_bedroom",
+    "prompt": "从卧室直走，右转，在床头柜前面停下。"
+  },
+  {
+    "id": "scene_03_entry_living",
+    "prompt": "从玄关直走，穿过门进入客厅，左转直走，在落地灯前面停下。"
+  },
+  {
+    "id": "scene_04_living_dining",
+    "prompt": "从客厅直走，穿过门进入餐厅，右转直走，在盆栽前面停下。"
+  },
+  {
+    "id": "scene_05_bedroom_study",
+    "prompt": "从卧室直走，穿过门进入书房，左转直走，在书桌前面停下。"
+  }
+]

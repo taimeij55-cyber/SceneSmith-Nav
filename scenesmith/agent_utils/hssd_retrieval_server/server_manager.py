@@ -6,6 +6,8 @@ from threading import Thread
 
 import requests
 
+from werkzeug.serving import make_server
+
 from scenesmith.utils.network_utils import is_port_available
 
 from .server_app import HssdRetrievalApp
@@ -44,6 +46,7 @@ class HssdRetrievalServer:
         hssd_preprocessed_path: str | None = None,
         hssd_top_k: int = 5,
         clip_device: str | None = None,
+        retrieval_backend: str = "clip",
     ) -> None:
         """Initialize the HSSD retrieval server manager.
 
@@ -76,10 +79,12 @@ class HssdRetrievalServer:
         self._hssd_preprocessed_path = hssd_preprocessed_path
         self._hssd_top_k = hssd_top_k
         self._clip_device = clip_device
+        self._retrieval_backend = retrieval_backend
         self._app: HssdRetrievalApp | None = None
         self._server_thread: Thread | None = None
         self._running = False
         self._shutdown_event = threading.Event()
+        self._http_server = None
 
         console_logger.debug(
             f"Initialized HssdRetrievalServer(host={host}, port={port}, "
@@ -107,10 +112,17 @@ class HssdRetrievalServer:
                 hssd_preprocessed_path=self._hssd_preprocessed_path,
                 hssd_top_k=self._hssd_top_k,
                 clip_device=self._clip_device,
+                retrieval_backend=self._retrieval_backend,
             )
 
             # Start the processing queue.
             self._app.start_processing()
+
+            # Own the WSGI server so stop() does not depend on Flask's removed
+            # werkzeug.server.shutdown request hook.
+            self._http_server = make_server(
+                self._host, self._port, self._app, threaded=True
+            )
 
             # Start Flask server in a separate thread.
             self._server_thread = Thread(
@@ -150,19 +162,8 @@ class HssdRetrievalServer:
         if self._app:
             self._app.stop_processing()
 
-        # Trigger Flask server shutdown via shutdown endpoint.
-        try:
-            response = requests.post(
-                f"http://{self._host}:{self._port}/shutdown", timeout=2
-            )
-            if response.status_code == 200:
-                console_logger.debug("Shutdown endpoint called successfully")
-            else:
-                console_logger.warning(
-                    f"Shutdown endpoint returned status {response.status_code}"
-                )
-        except requests.exceptions.RequestException as e:
-            console_logger.warning(f"Failed to call shutdown endpoint: {e}")
+        if self._http_server is not None:
+            self._http_server.shutdown()
 
         # Wait for server thread to complete.
         if self._server_thread and self._server_thread.is_alive():
@@ -171,6 +172,9 @@ class HssdRetrievalServer:
                 console_logger.warning("Server thread did not stop gracefully")
 
         self._cleanup()
+        if self._http_server is not None:
+            self._http_server.server_close()
+            self._http_server = None
         console_logger.info("HSSD retrieval server stopped")
 
     def wait_until_ready(self, timeout_s: float = 30) -> None:
@@ -208,13 +212,7 @@ class HssdRetrievalServer:
     def _run_server(self) -> None:
         """Run the Flask server in a separate thread."""
         try:
-            self._app.run(
-                host=self._host,
-                port=self._port,
-                debug=False,
-                threaded=True,
-                use_reloader=False,  # Important: avoid reloader in thread.
-            )
+            self._http_server.serve_forever()
         except Exception as e:
             console_logger.error(f"Server thread failed: {e}")
             self._shutdown_event.set()

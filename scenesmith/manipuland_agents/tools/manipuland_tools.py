@@ -1632,7 +1632,13 @@ class ManipulandTools:
         start_time = time.time()
 
         # Generate assets using asset manager.
-        result = self.asset_manager.generate_assets(request)
+        result = (
+            self.asset_manager.generate_assets(
+                request, nav_plan=self.scene.nav_constraints.plan
+            )
+            if self.scene.nav_constraints is not None
+            else self.asset_manager.generate_assets(request)
+        )
 
         # Convert successful assets to DTOs.
         generated_assets = [
@@ -1742,6 +1748,7 @@ class ManipulandTools:
 
         # Get all assets from registry and filter for manipulands.
         all_assets = self.asset_manager.list_available_assets()
+
         available_assets = [
             asset for asset in all_assets if asset.object_type == ObjectType.MANIPULAND
         ]

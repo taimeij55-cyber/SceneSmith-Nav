@@ -399,7 +399,9 @@ class StatefulWallAgent(BaseStatefulAgent, BaseWallAgent):
 
         console_logger.info("Wall decoration workflow complete")
 
-    async def add_wall_objects(self, scene: RoomScene) -> None:
+    async def add_wall_objects(
+        self, scene: RoomScene, nav_plan=None, nav_layout=None, nav_manifest=None
+    ) -> None:
         """Add wall-mounted objects to a scene.
 
         This method implements the wall decoration workflow:
@@ -422,6 +424,10 @@ class StatefulWallAgent(BaseStatefulAgent, BaseWallAgent):
         """
         console_logger.info("Starting wall decoration")
         self.scene = scene
+        if nav_plan is not None:
+            from scenesmith.navigation.stage35_constraints import prepare_navigation
+            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
+
 
         # Extract wall surfaces for the room.
         room_id = scene.room_id

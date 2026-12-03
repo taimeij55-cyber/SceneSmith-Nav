@@ -133,6 +133,28 @@ def load_and_convert_visual_mesh(geometry_path: Path) -> list[trimesh.Trimesh]:
     return [visual_mesh]
 
 
+def load_object_visual_geometry(obj: SceneObject) -> list[trimesh.Trimesh]:
+    """Load baked visual geometry with only its SDF instance scale applied.
+
+    HSSD's obj.scale_factor also includes the original asset-to-mesh conversion
+    scale for support surfaces. It must not be applied to baked mesh files again.
+    Subsequent resizes are recorded in the SDF's visual mesh scale.
+    """
+    if not obj.geometry_path:
+        raise ValueError(f"Object {obj.name} missing geometry_path")
+    meshes = load_and_convert_visual_mesh(obj.geometry_path)
+    scale = np.ones(3)
+    if obj.sdf_path and obj.sdf_path.exists():
+        element = ET.parse(obj.sdf_path).find(".//visual/geometry/mesh/scale")
+        if element is not None and element.text:
+            scale = np.array([float(value) for value in element.text.split()])
+    else:
+        scale *= obj.scale_factor
+    for mesh in meshes:
+        mesh.vertices *= scale
+    return meshes
+
+
 def load_object_collision_geometry(obj: SceneObject) -> list[trimesh.Trimesh]:
     """Load collision geometry with automatic fallback to visual geometry.
 
@@ -140,7 +162,8 @@ def load_object_collision_geometry(obj: SceneObject) -> list[trimesh.Trimesh]:
     If no collision geometry is available, falls back to loading and converting
     the visual geometry from Y-up (GLTF) to Z-up (Drake) coordinates.
 
-    Applies both SDF scale (from mesh loading) and object's runtime scale_factor.
+    Uses baked geometry plus SDF scale, matching Drake. The cumulative
+    obj.scale_factor is for source support surfaces, not a second mesh scale.
 
     Args:
         obj: Scene object with sdf_path and/or geometry_path.
@@ -163,12 +186,7 @@ def load_object_collision_geometry(obj: SceneObject) -> list[trimesh.Trimesh]:
         console_logger.warning(
             f"No collision geometry for {obj.name}, using visual geometry"
         )
-        collision_meshes = load_and_convert_visual_mesh(obj.geometry_path)
-
-    # Apply object's runtime scale_factor (set by rescale operations).
-    if obj.scale_factor != 1.0:
-        for mesh in collision_meshes:
-            mesh.vertices *= obj.scale_factor
+        collision_meshes = load_object_visual_geometry(obj)
 
     return collision_meshes
 

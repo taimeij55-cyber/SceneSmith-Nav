@@ -380,7 +380,13 @@ class WallTools:
     def _generate_assets_impl(self, request: AssetGenerationRequest) -> str:
         """Implementation for generating wall assets."""
         try:
-            result = self.asset_manager.generate_assets(request=request)
+            result = (
+                self.asset_manager.generate_assets(
+                    request, nav_plan=self.scene.nav_constraints.plan
+                )
+                if self.scene.nav_constraints is not None
+                else self.asset_manager.generate_assets(request=request)
+            )
 
             # Convert successful assets to DTOs.
             generated_assets = []
@@ -714,6 +720,10 @@ class WallTools:
                 rotation_deg=rotation_degrees,
             )
 
+            if self.scene.nav_constraints is not None:
+                self.scene.nav_constraints.check_mutable(unique_id)
+                self.scene.nav_constraints.check_object(scene_object, world_transform)
+
             # Update the object's transform and placement info.
             scene_object.transform = world_transform
             scene_object.placement_info = PlacementInfo(
@@ -873,7 +883,9 @@ class WallTools:
 
     def _list_available_assets_impl(self) -> str:
         """Implementation for listing available wall assets."""
+        # Get all assets from registry.
         all_assets = self.asset_manager.list_available_assets()
+
         wall_assets = [
             asset
             for asset in all_assets

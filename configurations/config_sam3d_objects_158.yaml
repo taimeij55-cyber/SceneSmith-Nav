@@ -1,0 +1,86 @@
+# Prompt from https://scenesmith.github.io/ (scene_buildup/158.mp4).
+# Uses prepared objects only; does not load or copy reference scene_158 layout.
+defaults:
+  - config_hssd_navigation
+  - _self_
+
+experiment:
+  performance:
+    cache_collisions: true
+    reuse_collision_drake: true
+    reuse_blender_exports: true
+  materials_retrieval_server:
+    data_path: data/materials
+    embeddings_path: data/materials/embeddings
+  prompts:
+    - "A dining room with a long table set for 12 people. Each setting has a small plate stacked on a large plate, a glass, a fork, and a knife."
+  pipeline:
+    start_stage: floor_plan
+    stop_stage: manipuland
+    resume_from_path: null
+    furniture_review_only: false
+    reuse_completed_rooms: false
+
+floor_plan_agent:
+  mode: room
+  max_critique_rounds: 1
+  materials:
+    use_retrieval_server: true
+
+furniture_agent:
+  max_critique_rounds: 1
+  agents:
+    designer_agent:
+      max_turns: 200
+    planner_agent:
+      max_turns: 40
+    critic_agent:
+      max_turns: 30
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed
+      retrieval_backend: metadata
+    general_asset_source: sam3d_objects
+    sam3d_objects: &prepared_objects
+      cache_dir: data/scenesmith_sam3d
+      revision: af2bc9230ef08d0b4f42f5606fa56aab941805ec
+      top_k: 16
+      llm_rerank: true
+      resize: true
+      parallel_workers: 4
+      fallback_source: hssd
+    router:
+      enabled: false
+
+wall_agent:
+  max_critique_rounds: 1
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed
+      retrieval_backend: metadata
+    general_asset_source: sam3d_objects
+    sam3d_objects: *prepared_objects
+    router:
+      enabled: false
+
+ceiling_agent:
+  max_critique_rounds: 1
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed
+      retrieval_backend: metadata
+    general_asset_source: sam3d_objects
+    sam3d_objects: *prepared_objects
+    router:
+      enabled: false
+
+manipuland_agent:
+  max_critique_rounds: 1
+  asset_manager:
+    hssd:
+      preprocessed_path: data/preprocessed
+      retrieval_backend: metadata
+    general_asset_source: sam3d_objects
+    sam3d_objects: *prepared_objects
+    router:
+      enabled: false

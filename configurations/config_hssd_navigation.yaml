@@ -1,0 +1,103 @@
+# Minimal navigation scene: DeepSeek + HSSD, repository wall/floor materials.
+# Metadata lookup is a lexical smoke-test variant; set retrieval_backend=clip
+# when using the original semantic retrieval with its CLIP weights.
+# The router's "generated" strategy means general objects; with source=hssd
+# it retrieves meshes, not image generation. Keep that strategy enabled.
+defaults:
+  - config_deepseek
+  - _self_
+
+experiment:
+  prompts:
+    - "A simple rectangular room with one table and two chairs, one chair on each side of the table. Keep wide clear walking paths. Do not add rugs, artwork, small objects, or ceiling fixtures."
+  num_workers: 1
+  pipeline:
+    start_stage: floor_plan
+    stop_stage: furniture
+
+floor_plan_agent:
+  mode: room
+  max_critique_rounds: 1
+  materials:
+    use_retrieval_server: true
+
+furniture_agent:
+  max_critique_rounds: 1
+  asset_manager:
+    general_asset_source: hssd
+    hssd:
+      preprocessed_path: data/preprocessed_navigation
+      retrieval_backend: metadata
+    router:
+      parallel_workers: 2
+      strategies:
+        articulated:
+          enabled: false
+        thin_covering:
+          enabled: false
+          generator:
+            enabled: false
+    articulated:
+      sources:
+        artvip:
+          enabled: false
+
+wall_agent:
+  asset_manager:
+    general_asset_source: hssd
+    hssd:
+      preprocessed_path: data/preprocessed_navigation
+      retrieval_backend: metadata
+    router:
+      parallel_workers: 2
+      strategies:
+        articulated:
+          enabled: false
+        thin_covering:
+          enabled: false
+          generator:
+            enabled: false
+    articulated:
+      sources:
+        artvip:
+          enabled: false
+
+ceiling_agent:
+  asset_manager:
+    general_asset_source: hssd
+    hssd:
+      preprocessed_path: data/preprocessed_navigation
+      retrieval_backend: metadata
+    router:
+      parallel_workers: 2
+      strategies:
+        articulated:
+          enabled: false
+        thin_covering:
+          enabled: false
+          generator:
+            enabled: false
+    articulated:
+      sources:
+        artvip:
+          enabled: false
+
+manipuland_agent:
+  asset_manager:
+    general_asset_source: hssd
+    hssd:
+      preprocessed_path: data/preprocessed_navigation
+      retrieval_backend: metadata
+    router:
+      parallel_workers: 2
+      strategies:
+        articulated:
+          enabled: false
+        thin_covering:
+          enabled: false
+          generator:
+            enabled: false
+    articulated:
+      sources:
+        artvip:
+          enabled: false

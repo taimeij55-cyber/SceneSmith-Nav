@@ -295,6 +295,7 @@ class SceneAnalyzer:
             for obj in scene.objects.values()
             if obj.object_type in placeable_types
             and not obj.immutable
+            and not obj.metadata.get("surface_populated", False)
             and obj.bbox_min is not None
             and obj.bbox_max is not None
         ]

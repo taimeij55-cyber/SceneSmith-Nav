@@ -194,7 +194,13 @@ class StatefulFloorPlanAgent(BaseStatefulAgent, BaseFloorPlanAgent):
         workflow_tools = WorkflowTools()
 
         return (
-            list(floor_plan_tools.tools.values())
+            # render_ascii exists in both groups; prefer the vision tool and
+            # expose each function name only once.
+            [
+                tool
+                for name, tool in floor_plan_tools.tools.items()
+                if name not in vision_tools.tools
+            ]
             + list(vision_tools.tools.values())
             + list(workflow_tools.tools.values())
         )
@@ -352,13 +358,7 @@ class StatefulFloorPlanAgent(BaseStatefulAgent, BaseFloorPlanAgent):
 
         # Run critic.
         # Critic will call observe_scene, render_ascii, and validate tools.
-        result = await Runner.run(
-            starting_agent=self.critic,
-            input=critique_instruction,
-            session=self.critic_session,
-            max_turns=self.cfg.agents.critic_agent.max_turns,
-            run_config=self._create_run_config(),
-        )
+        result = await self._run_critic_with_retries(critique_instruction)
         log_agent_usage(result=result, agent_name="CRITIC (FLOOR PLAN)")
         vision_tools = self._get_vision_tools()
 

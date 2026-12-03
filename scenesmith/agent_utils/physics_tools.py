@@ -159,7 +159,8 @@ def check_physics_violations(
     cfg: DictConfig,
     current_furniture_id: UniqueID | None = None,
     agent_type: AgentType | None = None,
-) -> str:
+    return_details: bool = False,
+) -> str | dict:
     """Check for physics violations (collisions, penetrations) in the scene.
 
     Args:
@@ -176,6 +177,7 @@ def check_physics_violations(
     Returns:
         String describing collision status. Either "No physics violations detected..."
         or a detailed description of all detected collisions.
+        With return_details=True, returns native violation lists by category.
     """
     console_logger.info("Checking physics violations")
     cfg_physics = cfg.physics_validation
@@ -242,7 +244,7 @@ def check_physics_violations(
             violations=window_violations, scene=scene, agent_type=agent_type
         )
 
-    return _build_violation_message(
+    details = dict(
         collisions=collisions,
         thin_covering_overlaps=thin_covering_overlaps,
         thin_covering_boundary_violations=thin_covering_boundary_violations,
@@ -251,6 +253,9 @@ def check_physics_violations(
         height_violations=height_violations,
         window_violations=window_violations,
     )
+    if return_details:
+        return details
+    return _build_violation_message(**details)
 
 
 class InertialProperties:

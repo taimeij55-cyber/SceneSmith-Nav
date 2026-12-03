@@ -21,13 +21,13 @@ from scenesmith.furniture_agents.tools.response_dataclasses import (
     SnapToObjectResult,
 )
 from scenesmith.utils.geometry_utils import (
-    convert_mesh_yup_to_zup,
     rigid_transform_to_matrix,
 )
 from scenesmith.utils.mesh_loading import (
     get_collision_vertices_world,
     load_collision_meshes_from_sdf,
     load_object_collision_geometry,
+    load_object_visual_geometry,
 )
 
 console_logger = logging.getLogger(__name__)
@@ -208,8 +208,8 @@ def compute_snap_direction_mesh_to_mesh(
     start_time = time.time()
 
     # Load meshes.
-    obj_mesh = trimesh.load(obj.geometry_path, force="mesh")
-    target_mesh = trimesh.load(target.geometry_path, force="mesh")
+    obj_mesh = trimesh.util.concatenate(load_object_visual_geometry(obj))
+    target_mesh = trimesh.util.concatenate(load_object_visual_geometry(target))
 
     # Handle Scene objects (multiple meshes) by combining.
     if isinstance(obj_mesh, trimesh.Scene):
@@ -234,15 +234,7 @@ def compute_snap_direction_mesh_to_mesh(
         f"→ {target.name} ({len(target_mesh.vertices)} vertices)"
     )
 
-    # Convert meshes from Y-up (GLTF) to Z-up (Drake) before applying transforms.
-    convert_mesh_yup_to_zup(obj_mesh)
-    convert_mesh_yup_to_zup(target_mesh)
-
-    # Apply runtime scale_factor (set by rescale operations).
-    if obj.scale_factor != 1.0:
-        obj_mesh.vertices *= obj.scale_factor
-    if target.scale_factor != 1.0:
-        target_mesh.vertices *= target.scale_factor
+    # The loader already converts to Z-up and applies SDF scale exactly once.
 
     # Transform meshes to world coordinates.
     obj_matrix = rigid_transform_to_matrix(obj.transform)
@@ -351,12 +343,12 @@ def snap_with_iterative_collision_check(
         return np.zeros(3), 0.0
     direction_unit = direction / direction_norm
 
-    # Load collision geometry for obj (applies SDF scale and runtime scale_factor).
+    # Load baked collision geometry with SDF scale applied once.
     obj_collision_meshes = load_object_collision_geometry(obj)
 
     # Load collision geometry for target.
     if target.geometry_path and target.sdf_path:
-        # Target has collision geometry (applies SDF scale and runtime scale_factor).
+        # Target has collision geometry (SDF scale applied once).
         target_collision_meshes = load_object_collision_geometry(target)
     else:
         # Target is a wall or object without mesh - create AABB box mesh.
@@ -382,6 +374,16 @@ def snap_with_iterative_collision_check(
 
     # Create reusable collision manager for obj (will update transform each iteration).
     obj_manager = trimesh.collision.CollisionManager()
+    obj_matrix = rigid_transform_to_matrix(obj.transform)
+    for j, piece in enumerate(obj_collision_meshes):
+        obj_manager.add_object(f"obj_{j}", piece, transform=obj_matrix)
+    console_logger.info(
+        "Iterative snap: %s (%d collision pieces) -> %s (%d collision pieces)",
+        obj.name,
+        len(obj_collision_meshes),
+        target.name,
+        len(target_collision_meshes),
+    )
 
     # Iteratively move obj toward target.
     step_size = cfg.snap_to_object.iterative_snap_step_m
@@ -466,15 +468,19 @@ def snap_with_iterative_collision_check(
         current_transform = RigidTransform(obj.transform.rotation(), current_position)
         current_matrix = rigid_transform_to_matrix(current_transform)
 
-        # Update collision manager with obj at current position.
-        # Clear previous iteration's objects and add with new transform.
-        obj_manager._objs.clear()  # Direct clear for performance.
-        for j, piece in enumerate(obj_collision_meshes):
-            obj_manager.add_object(f"obj_{j}", piece, transform=current_matrix)
+        # Reuse registered geometry. Clearing _objs leaves stale registrations
+        # in the underlying FCL manager and rebuilding BVHs is unnecessary.
+        for j in range(len(obj_collision_meshes)):
+            obj_manager.set_transform(f"obj_{j}", current_matrix)
 
         # Check collision using min_distance_other.
         # Returns negative if penetrating, positive if separated.
-        min_distance = target_manager.min_distance_other(obj_manager)
+        # FCL signed-distance penetration queries on triangle BVHs can stall.
+        # An overlap needs only a boolean result to stop the snap.
+        if target_manager.in_collision_other(obj_manager):
+            min_distance = 0.0
+        else:
+            min_distance = target_manager.min_distance_other(obj_manager)
 
         # Collision detection threshold: half step size provides good accuracy.
         # We've moved one full step, so checking within half step catches collision
@@ -551,10 +557,7 @@ def resolve_collision_if_penetrating(
         console_logger.info(f"No collision geometry for {obj.name}, skipping")
         return np.zeros(3)
 
-    # Apply object's runtime scale_factor (set by rescale operations).
-    if obj.scale_factor != 1.0:
-        for mesh in obj_collision_meshes:
-            mesh.vertices *= obj.scale_factor
+    # SDF geometry already includes conversion scale and subsequent resizing.
 
     obj_vertices_local = np.vstack([m.vertices for m in obj_collision_meshes])
     transform_matrix = rigid_transform_to_matrix(obj.transform)

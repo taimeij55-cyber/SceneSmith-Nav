@@ -1,0 +1,40 @@
+# Experimental scene-generation variant. API compatibility does not establish
+# parity with the paper's GPT-5.2 results. Image generation stays separately configured.
+defaults:
+  - config
+  - _self_
+
+openai:
+  provider: deepseek
+  service_tier: null
+  model: deepseek-flash
+
+floor_plan_agent:
+  openai:
+    model: ${openai.model}
+  session_memory:
+    summarization_model: agent
+
+furniture_agent:
+  openai:
+    model: ${openai.model}
+  session_memory:
+    summarization_model: agent
+
+wall_agent:
+  openai:
+    model: ${openai.model}
+  session_memory:
+    summarization_model: agent
+
+ceiling_agent:
+  openai:
+    model: ${openai.model}
+  session_memory:
+    summarization_model: agent
+
+manipuland_agent:
+  openai:
+    model: ${openai.model}
+  session_memory:
+    summarization_model: agent

@@ -603,6 +603,13 @@ class SceneTools:
         if isinstance(validation_result, str):
             return validation_result
         obj, target = validation_result
+        if self.scene.nav_constraints is not None:
+            from copy import copy
+            # Snapping mutates orientation/collision offsets before its final
+            # move. Work on a copy so a rejected transaction changes nothing.
+            self.scene.nav_constraints.check_mutable(obj.object_id)
+            obj = copy(obj)
+            obj.transform = RigidTransform(obj.transform)
 
         # Get original position and rotation.
         original_pos = obj.transform.translation()
@@ -644,6 +651,8 @@ class SceneTools:
 
         # Check if already touching (distance < 1mm threshold).
         if distance < ALREADY_TOUCHING_THRESHOLD_M:
+            if self.scene.nav_constraints is not None:
+                self.scene.move_object(obj.object_id, obj.transform)
             rotation_msg = ""
             if rotation_applied:
                 rotation_msg = f", rotation aligned to {math.degrees(new_yaw_rad):.1f}°"

@@ -90,6 +90,9 @@ def rescale_object_common(
             error_type=RescaleErrorType.NO_SDF,
         )
 
+    if scene.nav_constraints is not None:
+        scene.nav_constraints.check_rescale(object_id, scale_factor)
+
     sdf_path = obj.sdf_path
 
     # Capture previous dimensions.

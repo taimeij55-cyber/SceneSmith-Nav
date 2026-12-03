@@ -107,6 +107,20 @@ def run(cfg: DictConfig):
             "Must specify a name for the run with command line argument '+name=[name]'"
         )
 
+    # Child scene workers inherit the provider, while image generation continues
+    # to use its own OpenAI/Google credentials and endpoint.
+    provider = cfg.openai.get("provider", "openai")
+    if provider not in {"openai", "deepseek"}:
+        raise ValueError(f"Unsupported language model provider: {provider}")
+    os.environ["SCENESMITH_LLM_PROVIDER"] = provider
+    performance = cfg.experiment.get("performance", {})
+    for setting, variable in (
+        ("cache_collisions", "SCENESMITH_CACHE_COLLISIONS"),
+        ("reuse_collision_drake", "SCENESMITH_REUSE_COLLISION_DRAKE"),
+        ("reuse_blender_exports", "SCENESMITH_REUSE_BLENDER_EXPORTS"),
+    ):
+        os.environ[variable] = "1" if performance.get(setting, False) else "0"
+
     # Configure logging level from LOGLEVEL environment variable.
     log_level = os.environ.get("LOGLEVEL", "INFO").upper()
     logging.basicConfig(

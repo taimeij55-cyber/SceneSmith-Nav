@@ -2819,12 +2819,19 @@ class BlenderRenderer(
             # Fallback to north.
             camera_obj.rotation_euler = (math.pi / 2, 0, math.pi)
 
-    def save_blend_file(self, params: RenderParams, output_path: Path) -> Path:
-        """Save the scene as a .blend file.
+    def save_blend_file(
+        self,
+        params: RenderParams,
+        output_path: Path,
+        glb_output_path: Path | None = None,
+    ) -> Path:
+        """Save the scene as a .blend file and optionally export a .glb file.
 
         Args:
             params: Rendering parameters containing scene path (glTF).
             output_path: Path where .blend file will be saved.
+            glb_output_path: Optional path where self-contained .glb file will be exported
+                from the same Blender scene before exiting.
 
         Returns:
             Path to the saved .blend file.
@@ -2840,4 +2847,14 @@ class BlenderRenderer(
         bpy.ops.wm.save_as_mainfile(filepath=str(output_path))
 
         console_logger.info(f"Saved .blend file to {output_path}")
+
+        if glb_output_path is not None:
+            glb_output_path.parent.mkdir(parents=True, exist_ok=True)
+            bpy.ops.export_scene.gltf(
+                filepath=str(glb_output_path),
+                export_format="GLB",
+                use_selection=False,
+            )
+            console_logger.info(f"Saved .glb file to {glb_output_path}")
+
         return output_path

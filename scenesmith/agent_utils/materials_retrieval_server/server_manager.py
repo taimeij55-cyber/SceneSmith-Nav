@@ -9,6 +9,7 @@ from threading import Thread
 import requests
 
 from omegaconf import DictConfig
+from werkzeug.serving import make_server
 
 from scenesmith.agent_utils.materials_retrieval_server.config import MaterialsConfig
 from scenesmith.utils.network_utils import is_port_available
@@ -49,7 +50,7 @@ class MaterialsRetrievalServer:
 
         Args:
             host: The host address to bind the server to.
-            port: The port number to bind to (default: 7008).
+            port: The port number to bind to (default: 7008); 0 requests an OS-assigned port.
             preload_retriever: Whether to preload the materials retriever (includes
                 CLIP model loading) on server start. When True, the retriever is loaded
                 during initialization, eliminating first-request latency. When False,
@@ -63,7 +64,7 @@ class MaterialsRetrievalServer:
         Raises:
             ValueError: If the specified port is not available.
         """
-        if not is_port_available(host, port):
+        if port != 0 and not is_port_available(host, port):
             raise ValueError(f"Port {port} is not available on {host}")
 
         self._host = host
@@ -73,6 +74,7 @@ class MaterialsRetrievalServer:
         self._clip_device = clip_device
         self._app: MaterialsRetrievalApp | None = None
         self._server_thread: Thread | None = None
+        self._http_server = None
         self._running = False
         self._shutdown_event = threading.Event()
 
@@ -102,6 +104,10 @@ class MaterialsRetrievalServer:
                 clip_device=self._clip_device,
             )
 
+            # Bind atomically: port=0 lets the OS select an independent endpoint.
+            self._http_server = make_server(self._host, self._port, self._app, threaded=True)
+            self._port = self._http_server.server_port
+
             # Start the processing queue.
             self._app.start_processing()
 
@@ -124,7 +130,8 @@ class MaterialsRetrievalServer:
             )
 
         except Exception as e:
-            self._cleanup()
+            self._running = True
+            self.stop()
             console_logger.error(f"Failed to start server: {e}")
             raise
 
@@ -143,19 +150,12 @@ class MaterialsRetrievalServer:
         if self._app:
             self._app.stop_processing()
 
-        # Trigger Flask server shutdown via shutdown endpoint.
-        try:
-            response = requests.post(
-                f"http://{self._host}:{self._port}/shutdown", timeout=2
-            )
-            if response.status_code == 200:
-                console_logger.debug("Shutdown endpoint called successfully")
-            else:
-                console_logger.warning(
-                    f"Shutdown endpoint returned status {response.status_code}"
-                )
-        except requests.exceptions.RequestException as e:
-            console_logger.warning(f"Failed to call shutdown endpoint: {e}")
+        # Own the server lifecycle directly. Modern Werkzeug no longer provides
+        # request.environ["werkzeug.server.shutdown"]. An HTTP shutdown request
+        # can leave the non-daemon serving thread alive after generation finishes.
+        if (self._http_server is not None and self._server_thread is not None
+                and self._server_thread.is_alive()):
+            self._http_server.shutdown()
 
         # Wait for server thread to complete.
         if self._server_thread and self._server_thread.is_alive():
@@ -201,13 +201,7 @@ class MaterialsRetrievalServer:
     def _run_server(self) -> None:
         """Run the Flask server in a separate thread."""
         try:
-            self._app.run(
-                host=self._host,
-                port=self._port,
-                debug=False,
-                threaded=True,
-                use_reloader=False,  # Important: avoid reloader in thread.
-            )
+            self._http_server.serve_forever(poll_interval=0.1)
         except Exception as e:
             console_logger.error(f"Server thread failed: {e}")
             self._shutdown_event.set()
@@ -238,6 +232,9 @@ class MaterialsRetrievalServer:
 
     def _cleanup(self) -> None:
         """Clean up server resources."""
+        if self._http_server is not None:
+            self._http_server.server_close()
+            self._http_server = None
         self._running = False
         self._app = None
         self._server_thread = None

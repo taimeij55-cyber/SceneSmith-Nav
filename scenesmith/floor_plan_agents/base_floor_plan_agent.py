@@ -70,6 +70,8 @@ class BaseFloorPlanAgent(ABC):
 
         return MaterialsConfig(
             use_retrieval_server=use_retrieval_server,
+            retrieval_host=self.cfg.materials.get("retrieval_host", "127.0.0.1"),
+            retrieval_port=self.cfg.materials.get("retrieval_port", 7008),
             default_wall_material=self.cfg.materials.default_wall_material,
             default_floor_material=self.cfg.materials.default_floor_material,
             output_dir=output_dir,

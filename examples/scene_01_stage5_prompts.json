@@ -1,0 +1,98 @@
+[
+  {
+    "room_id": "living_room",
+    "object_id": "living_room_bookcase_0",
+    "name": "bookcase",
+    "description": "bookcase",
+    "dimensions_m": [
+      0.674,
+      0.3,
+      1.752
+    ],
+    "prompt": "在书架的多个可用层板上摆放适量书籍，部分直立成组，部分横放成小叠，并搭配一两个小型装饰摆件。各层疏密有所变化，保留明显空隙，整体自然整洁，不要塞满书架。"
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "sofa_0",
+    "name": "sofa",
+    "description": "Cozy 3-seater fabric sofa with rolled arms, warm beige linen upholstery and wooden legs",
+    "dimensions_m": [
+      2.024,
+      0.764,
+      0.779
+    ],
+    "prompt": "在沙发两端摆放共三个靠垫，大小和颜色略有变化，以米色、棕色和柔和暖色为主。靠垫自然靠在靠背上，保留中间的就座空间，与现有沙发风格协调。"
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "coffee_table_0",
+    "name": "coffee_table",
+    "description": "Rustic oak rectangular coffee table with lower shelf",
+    "dimensions_m": [
+      1.2,
+      0.611,
+      0.427
+    ],
+    "prompt": "在茶几上布置一组日常阅读用品：两三本叠放的书或杂志、两个杯子，以及一个小装饰碗。物体分成两组摆放，避免平均铺满桌面，保留足够空白，整体温馨自然。"
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "armchair_0",
+    "name": "armchair",
+    "description": "Cozy upholstered armchair in warm terracotta/rust fabric with wooden legs",
+    "dimensions_m": [
+      0.85,
+      0.881,
+      0.845
+    ],
+    "prompt": "在扶手椅座面靠背处摆放一个浅色靠垫，尺寸与椅子协调，略偏向一侧，保留主要就座空间，呈现自然使用状态。"
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "armchair_1",
+    "name": "armchair",
+    "description": "Cozy upholstered armchair in warm terracotta/rust fabric with wooden legs",
+    "dimensions_m": [
+      0.85,
+      0.881,
+      0.845
+    ],
+    "prompt": "在扶手椅座面靠背处摆放一个暖色靠垫，与另一把扶手椅上的浅色靠垫形成变化，颜色与现有陶土色面料协调，保留主要就座空间。"
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "floor_lamp_0",
+    "name": "floor_lamp",
+    "description": "Tall slim floor lamp with cylindrical linen drum shade and round base",
+    "dimensions_m": [
+      0.4,
+      0.38,
+      1.786
+    ],
+    "prompt": ""
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "floor_lamp_1",
+    "name": "floor_lamp",
+    "description": "Tall slim floor lamp with cylindrical linen drum shade and round base",
+    "dimensions_m": [
+      0.4,
+      0.38,
+      1.786
+    ],
+    "prompt": ""
+  },
+  {
+    "room_id": "living_room",
+    "object_id": "sideboard_0",
+    "name": "sideboard",
+    "description": "Warm wood sideboard credenza with cabinet doors and short legs",
+    "dimensions_m": [
+      1.5,
+      0.529,
+      0.818
+    ],
+    "prompt": "在餐边柜顶部摆放一个花瓶、一个相框和一个装饰碗，并搭配两本叠放的书。将物体组织成高低错落的两组，左右不完全对称，柜顶中部保留适当空白，整体与温暖木色客厅协调。"
+  }
+]

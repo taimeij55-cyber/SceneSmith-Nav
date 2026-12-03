@@ -11,3 +11,22 @@ debug_furniture_agent
 .pytest_cache/
 .vscode/
 .mcp.json
+.secrets/
+SceneSmith-Nav-upload/
+data/outdoor/
+data/scenesmith_sam3d/
+
+# Local resources and generated outputs
+/outputs/
+/output/
+/data/
+/materials/
+/external/
+.secrets/
+.env
+.env.*
+*.log
+*.pt
+*.pth
+*.ckpt
+*.safetensors

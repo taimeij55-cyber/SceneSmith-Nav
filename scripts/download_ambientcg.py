@@ -175,6 +175,7 @@ def download_material(
     output_dir: Path,
     session: requests.Session,
     extract: bool = True,
+    bytes_per_second: int = 0,
 ) -> bool:
     """Download and optionally extract a single material.
 
@@ -206,9 +207,23 @@ def download_material(
             response.raise_for_status()
 
             # Write to file.
+            started = last_report = time.monotonic()
+            received = 0
             with open(zip_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
+                for chunk in response.iter_content(chunk_size=4096):
+                    received += len(chunk)
+                    if bytes_per_second:
+                        delay = len(chunk) / bytes_per_second
+                        time.sleep(delay)
                     f.write(chunk)
+                    now = time.monotonic()
+                    if now - last_report >= 30:
+                        console_logger.info(
+                            "%s: %.2f MB downloaded, average %.1f KB/s",
+                            material.asset_id, received / 1e6,
+                            received / (now - started) / 1000,
+                        )
+                        last_report = now
 
             break
 
@@ -242,6 +257,7 @@ def download_all_materials(
     output_dir: Path,
     concurrent: int,
     extract: bool,
+    bytes_per_second: int = 0,
 ) -> tuple[int, int]:
     """Download all materials with concurrent workers.
 
@@ -270,6 +286,7 @@ def download_all_materials(
                 output_dir=output_dir,
                 session=session,
                 extract=extract,
+                bytes_per_second=bytes_per_second,
             ): material
             for material in downloads
         }
@@ -354,7 +371,15 @@ def main() -> int:
         help="List materials without downloading",
     )
 
+    parser.add_argument(
+        "--bytes-per-second", type=int, default=0,
+        help="Aggregate asset download limit in bytes/s; 0 means unlimited",
+    )
     args = parser.parse_args()
+    if args.bytes_per_second < 0:
+        parser.error("--bytes-per-second must be nonnegative")
+    if args.bytes_per_second:
+        args.concurrent = 1
 
     # Set up logging.
     logging.basicConfig(
@@ -404,6 +429,7 @@ def main() -> int:
         output_dir=args.output,
         concurrent=args.concurrent,
         extract=not args.no_extract,
+        bytes_per_second=args.bytes_per_second,
     )
 
     console_logger.info(f"Download complete: {successful} successful, {failed} failed")

@@ -8,7 +8,7 @@ output for iterative design improvement.
 import logging
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Any
 
 
@@ -37,6 +37,14 @@ class CritiqueWithScores(ABC):
 
     critique: str
     """Natural language critique for the planner."""
+
+    def get_scores_by_field(self) -> dict[str, CategoryScore]:
+        """Use schema fields as category IDs; LLM-provided names are display text."""
+        return {
+            field.name: score
+            for field in fields(self)
+            if isinstance(score := getattr(self, field.name), CategoryScore)
+        }
 
     @abstractmethod
     def get_scores(self) -> list[CategoryScore]:
@@ -219,11 +227,12 @@ def compute_score_deltas(
     Returns:
         Dictionary mapping category names to score changes (can be negative).
     """
-    current_scores = {s.name: s.grade for s in current.get_scores()}
-    previous_scores = {s.name: s.grade for s in previous.get_scores()}
+    current_scores = current.get_scores_by_field()
+    previous_scores = previous.get_scores_by_field()
 
     return {
-        name: current_scores[name] - previous_scores[name] for name in current_scores
+        name: score.grade - previous_scores[name].grade
+        for name, score in current_scores.items()
     }
 
 
@@ -237,11 +246,11 @@ def scores_to_dict(scores: CritiqueWithScores) -> dict[str, dict[str, Any]]:
         Dictionary with category scores and summary, suitable for YAML output.
     """
     result = {
-        score.name: {
+        name: {
             "grade": score.grade,
             "comment": score.comment,
         }
-        for score in scores.get_scores()
+        for name, score in scores.get_scores_by_field().items()
     }
     result["summary"] = scores.critique
     return result
@@ -304,8 +313,8 @@ def format_score_deltas_for_planner(
     deltas = compute_score_deltas(current_scores, previous_scores)
     sum_delta = sum(deltas.values())
 
-    current_by_name = {s.name: s for s in current_scores.get_scores()}
-    previous_by_name = {s.name: s for s in previous_scores.get_scores()}
+    current_by_name = current_scores.get_scores_by_field()
+    previous_by_name = previous_scores.get_scores_by_field()
 
     if format_style == "detailed":
         max_drop = abs(min(min(deltas.values(), default=0), 0))

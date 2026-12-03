@@ -678,7 +678,9 @@ class StatefulManipulandAgent(BaseStatefulAgent, BaseManipulandAgent):
             / f"manipuland_furniture_{self.current_furniture_id}"
         )
 
-    async def add_manipulands(self, scene: RoomScene) -> None:
+    async def add_manipulands(
+        self, scene: RoomScene, nav_plan=None, nav_layout=None, nav_manifest=None
+    ) -> None:
         """Add manipulands to furniture surfaces in the scene.
 
         This method implements a two-phase workflow:
@@ -714,6 +716,12 @@ class StatefulManipulandAgent(BaseStatefulAgent, BaseManipulandAgent):
         """
         console_logger.info("Starting manipuland placement")
         self.scene = scene
+        if nav_plan is not None:
+            from scenesmith.navigation.stage35_constraints import prepare_navigation
+            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
+            from scenesmith.navigation.stage35_constraints import preplace_surface_landmarks
+            preplace_surface_landmarks(self, scene, nav_plan, nav_manifest)
+
 
         # Clear render cache to ensure fresh renders for manipulands.
         # This prevents cache key collisions when object IDs are reused.

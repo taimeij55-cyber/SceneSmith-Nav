@@ -1,8 +1,11 @@
+import os
 import logging
 
 from typing import Any
 
 from openai import OpenAI
+
+from scenesmith.utils.llm_provider import llm_client_kwargs, using_deepseek
 
 console_logger = logging.getLogger(__name__)
 
@@ -24,7 +27,7 @@ class VLMService:
                 Valid values: "default", "flex", "priority", or None to use
                 project default.
         """
-        self.client = OpenAI()
+        self.client = OpenAI(**llm_client_kwargs())
         # Cache for model type detection.
         self._reasoning_models = {"gpt-5", "gpt-5.2", "o3", "o4"}
         self.service_tier = service_tier
@@ -54,8 +57,13 @@ class VLMService:
         Returns:
             Response content as string.
         """
+        if using_deepseek():
+            from scenesmith.utils.local_credentials import load_deepseek_credentials
+            load_deepseek_credentials()
+            model = os.environ.get("DEEPSEEK_MODEL", model)
+
         # Check if model supports reasoning.
-        if model in self._reasoning_models:
+        if model in self._reasoning_models or using_deepseek():
             # Use Responses API with reasoning for reasoning-capable models.
             input_messages = self._convert_to_responses_format(
                 messages=messages, vision_detail=vision_detail
@@ -71,7 +79,13 @@ class VLMService:
                 "reasoning": {"effort": reasoning_effort},
                 "text": {"verbosity": verbosity},
             }
-            if self.service_tier:
+            if using_deepseek():
+                # DeepSeek accepts verbosity but ignores it; request JSON
+                # explicitly when callers expect machine-readable output.
+                kwargs.pop("text")
+                if response_format:
+                    kwargs["text"] = {"format": response_format}
+            if self.service_tier and not using_deepseek():
                 kwargs["service_tier"] = self.service_tier
             response = self.client.responses.create(**kwargs)
 

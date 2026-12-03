@@ -68,6 +68,11 @@ def test_retrieval_can_still_opt_into_texture_generation(cfg, tmp_path):
 def test_material_server_only_starts_for_enabled_consumers(cfg, tmp_path, consumer):
     with open_dict(cfg.experiment):
         cfg.experiment.output_dir = str(tmp_path)
+    # Start from all material consumers disabled so each parametrized case
+    # isolates the exact consumer under test (None means no consumer enabled).
+    cfg.floor_plan_agent.materials.use_retrieval_server = False
+    for name in ("furniture_agent", "wall_agent", "ceiling_agent", "manipuland_agent"):
+        cfg[name].asset_manager.router.strategies.thin_covering.enabled = False
     if consumer == "floor_plan":
         cfg.floor_plan_agent.materials.use_retrieval_server = True
     elif consumer:
@@ -119,9 +124,13 @@ def test_bundled_wall_floor_materials_are_complete():
 
 def test_floor_plan_designer_exposes_unique_tool_names(cfg):
     from types import SimpleNamespace
+
     from agents import function_tool
+
     from scenesmith.agent_utils.house import HouseLayout
-    from scenesmith.floor_plan_agents.stateful_floor_plan_agent import StatefulFloorPlanAgent
+    from scenesmith.floor_plan_agents.stateful_floor_plan_agent import (
+        StatefulFloorPlanAgent,
+    )
 
     @function_tool
     def render_ascii() -> str:
@@ -129,10 +138,13 @@ def test_floor_plan_designer_exposes_unique_tool_names(cfg):
         return "test"
 
     agent = StatefulFloorPlanAgent.__new__(StatefulFloorPlanAgent)
+    cfg.floor_plan_agent.materials.use_retrieval_server = False
     agent.cfg = cfg.floor_plan_agent
     agent.mode = "room"
     agent.layout = HouseLayout()
-    agent._get_vision_tools = lambda: SimpleNamespace(tools={"render_ascii": render_ascii})
+    agent._get_vision_tools = lambda: SimpleNamespace(
+        tools={"render_ascii": render_ascii}
+    )
     tools = agent._create_designer_tools()
     names = [tool.name for tool in tools]
     assert len(names) == len(set(names))

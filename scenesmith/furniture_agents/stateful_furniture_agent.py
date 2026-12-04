@@ -202,7 +202,11 @@ class StatefulFurnitureAgent(BaseStatefulAgent, BaseFurnitureAgent):
             *self.furniture_tools.tools.values(),
             *scene_tools.tools.values(),
             *workflow_tools.tools.values(),
-            *(self.bundle_placement.tools() if self.bundle_placement is not None else []),
+            *(
+                self.bundle_placement.tools()
+                if self.bundle_placement is not None
+                else []
+            ),
         ]
 
     def _render_empty_room(self) -> Path:
@@ -259,8 +263,14 @@ class StatefulFurnitureAgent(BaseStatefulAgent, BaseFurnitureAgent):
         console_logger.info(f"Context image saved to: {image_path}")
         return image_path
 
-    async def add_furniture(self, scene: RoomScene, nav_plan=None, nav_layout=None,
-                            kit_library=None, kit_seed=0) -> None:
+    async def add_furniture(
+        self,
+        scene: RoomScene,
+        nav_plan=None,
+        nav_layout=None,
+        kit_library=None,
+        kit_seed=0,
+    ) -> None:
         """Add furniture to a scene.
 
         Args:
@@ -271,18 +281,26 @@ class StatefulFurnitureAgent(BaseStatefulAgent, BaseFurnitureAgent):
         self.bundle_placement = None
         if nav_plan is not None:
             from scenesmith.navigation.stage2_constraints import (
-                Stage2Constraints, build_stage2_nav_prompt_block,
+                Stage2Constraints,
+                build_stage2_nav_prompt_block,
             )
+
             scene.nav_constraints = Stage2Constraints(nav_plan, nav_layout, scene)
             self.nav_manifest = scene.nav_constraints.preplace(self.asset_manager)
             if kit_library is not None:
                 from scenesmith.navigation.bundle_cache import BundlePlacement
-                self.bundle_placement = BundlePlacement(scene, self.cfg, kit_library, kit_seed)
+
+                self.bundle_placement = BundlePlacement(
+                    scene, self.cfg, kit_library, kit_seed
+                )
             scene.text_description += "\n" + build_stage2_nav_prompt_block(
-                nav_plan, scene.room_id, self.nav_manifest.model_dump(),
+                nav_plan,
+                scene.room_id,
+                self.nav_manifest.model_dump(),
                 room_polygon=scene.nav_constraints.room,
                 room_origin=scene.nav_constraints.origin,
-                available_bundles=kit_library, room_type=scene.room_type,
+                available_bundles=kit_library,
+                room_type=scene.room_type,
             )
 
         # Generate context image if configured. If generation fails, continue without it.

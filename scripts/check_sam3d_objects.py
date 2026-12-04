@@ -2,7 +2,7 @@
 
 import argparse
 
-from scenesmith.agent_utils.sam3d_objects import Sam3DObjects, REVISION
+from scenesmith.agent_utils.sam3d_objects import REVISION, Sam3DObjects
 
 
 def main():

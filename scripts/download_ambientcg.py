@@ -220,7 +220,8 @@ def download_material(
                     if now - last_report >= 30:
                         console_logger.info(
                             "%s: %.2f MB downloaded, average %.1f KB/s",
-                            material.asset_id, received / 1e6,
+                            material.asset_id,
+                            received / 1e6,
                             received / (now - started) / 1000,
                         )
                         last_report = now
@@ -372,7 +373,9 @@ def main() -> int:
     )
 
     parser.add_argument(
-        "--bytes-per-second", type=int, default=0,
+        "--bytes-per-second",
+        type=int,
+        default=0,
         help="Aggregate asset download limit in bytes/s; 0 means unlimited",
     )
     args = parser.parse_args()

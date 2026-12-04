@@ -1,22 +1,24 @@
 """Offline geometry and adapter acceptance; no API or native agent execution."""
 
-from pathlib import Path
 import json
 
+from pathlib import Path
+
 import pytest
-from shapely.geometry import Polygon, Point, box
+
+from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
-from scenesmith.navigation.schema import NavBlueprint
 from scenesmith.navigation.corridor_anchor import (
-    Room2D,
+    AnchoredNavPlan,
     Doorway2D,
     Layout2D,
-    AnchoredNavPlan,
-    extract_layout_2d,
+    Room2D,
     anchor_blueprint_to_layout,
+    extract_layout_2d,
     render_corridor_preview,
 )
+from scenesmith.navigation.schema import NavBlueprint
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -407,25 +409,32 @@ def test_layout_prompt_requires_exact_room_inventory():
     bp = sample(2)
     prompt = build_layout_prompt(bp)
     assert prompt.startswith(bp.layout_prompt_en)
-    assert f'exactly {len(bp.rooms)} rooms' in prompt
+    assert f"exactly {len(bp.rooms)} rooms" in prompt
     for room in bp.rooms:
         assert f'"id": "{room.id}"' in prompt
         assert f'"room_type": "{room.room_type}"' in prompt
-    assert 'Do not add, omit, merge or split rooms' in prompt
+    assert "Do not add, omit, merge or split rooms" in prompt
 
 
-@pytest.mark.parametrize('types', [
-    ['entryway', 'living room', 'kitchen'],  # Extra room.
-    ['entryway'],  # Missing room.
-    ['entryway', 'bedroom'],  # Same count, wrong type.
-    ['living room', 'living room'],  # Wrong multiplicities.
-])
+@pytest.mark.parametrize(
+    "types",
+    [
+        ["entryway", "living room", "kitchen"],  # Extra room.
+        ["entryway"],  # Missing room.
+        ["entryway", "bedroom"],  # Same count, wrong type.
+        ["living room", "living room"],  # Wrong multiplicities.
+    ],
+)
 def test_inventory_rejects_extra_missing_or_wrong_types(types):
     from scenesmith.navigation.stage1_runner import validate_room_inventory
 
-    layout = Layout2D([rectangle(str(i), kind, (i * 8, 0, i * 8 + 7, 7))
-                       for i, kind in enumerate(types)])
-    with pytest.raises(ValueError, match='Room inventory mismatch'):
+    layout = Layout2D(
+        [
+            rectangle(str(i), kind, (i * 8, 0, i * 8 + 7, 7))
+            for i, kind in enumerate(types)
+        ]
+    )
+    with pytest.raises(ValueError, match="Room inventory mismatch"):
         validate_room_inventory(sample(2), layout)
 
 
@@ -433,14 +442,18 @@ def test_inventory_preserves_aliases_and_repeated_room_counts():
     from scenesmith.navigation.stage1_runner import validate_room_inventory
 
     bp = sample(2)
-    layout = Layout2D([rectangle('a', 'corridor', (0, 0, 7, 7)),
-                       rectangle('b', 'LIVING_ROOM', (7, 0, 14, 7))])
+    layout = Layout2D(
+        [
+            rectangle("a", "corridor", (0, 0, 7, 7)),
+            rectangle("b", "LIVING_ROOM", (7, 0, 14, 7)),
+        ]
+    )
     validate_room_inventory(bp, layout)
     # A repeated type must occur the corresponding number of times.
-    bp = bp.model_copy(update={'rooms': [bp.rooms[1], bp.rooms[1]]})
-    with pytest.raises(ValueError, match='Room inventory mismatch'):
+    bp = bp.model_copy(update={"rooms": [bp.rooms[1], bp.rooms[1]]})
+    with pytest.raises(ValueError, match="Room inventory mismatch"):
         validate_room_inventory(bp, layout)
-    layout.rooms[0].room_type = 'livingroom'
+    layout.rooms[0].room_type = "livingroom"
     validate_room_inventory(bp, layout)
 
 
@@ -448,13 +461,16 @@ def test_runner_retries_inventory_before_anchoring(monkeypatch, tmp_path):
     from scenesmith.navigation import stage1_runner as runner
 
     bp = sample(1)
-    valid = Layout2D([rectangle('actual', bp.rooms[0].room_type, (0, 0, 7, 6))])
-    invalid = Layout2D(valid.rooms + [rectangle('extra', 'kitchen', (7, 0, 14, 6))])
+    valid = Layout2D([rectangle("actual", bp.rooms[0].room_type, (0, 0, 7, 6))])
+    invalid = Layout2D(valid.rooms + [rectangle("extra", "kitchen", (7, 0, 14, 6))])
     layouts = iter([invalid, valid])
     prompts = []
-    monkeypatch.setattr(runner, 'generate_layout',
-                        lambda b, prompt, out: prompts.append(prompt) or 'unused')
-    monkeypatch.setattr(runner, 'extract_layout_2d', lambda _: next(layouts))
+    monkeypatch.setattr(
+        runner,
+        "generate_layout",
+        lambda b, prompt, out: prompts.append(prompt) or "unused",
+    )
+    monkeypatch.setattr(runner, "extract_layout_2d", lambda _: next(layouts))
     original = runner.anchor_blueprint_to_layout
     anchored = []
 
@@ -462,38 +478,50 @@ def test_runner_retries_inventory_before_anchoring(monkeypatch, tmp_path):
         anchored.append(layout)
         return original(b, layout)
 
-    monkeypatch.setattr(runner, 'anchor_blueprint_to_layout', anchor)
+    monkeypatch.setattr(runner, "anchor_blueprint_to_layout", anchor)
     runner.run(bp, tmp_path)
     assert anchored == [valid]
     assert len(prompts) == 2
-    assert 'Required room inventory' in prompts[0] and 'Required room inventory' in prompts[1]
-    assert 'Room inventory mismatch' in prompts[1]
-    assert 'at least' not in prompts[1]  # Don't enlarge rooms to fix a count mismatch.
-    summary = json.loads((tmp_path / 'run_summary.json').read_text())
-    assert 'Room inventory mismatch' in summary[0]['error']
-    assert (tmp_path / 'anchored_plan.json').is_file()
+    assert (
+        "Required room inventory" in prompts[0]
+        and "Required room inventory" in prompts[1]
+    )
+    assert "Room inventory mismatch" in prompts[1]
+    assert "at least" not in prompts[1]  # Don't enlarge rooms to fix a count mismatch.
+    summary = json.loads((tmp_path / "run_summary.json").read_text())
+    assert "Room inventory mismatch" in summary[0]["error"]
+    assert (tmp_path / "anchored_plan.json").is_file()
 
 
 def test_runner_rejects_persistent_inventory_mismatch(monkeypatch, tmp_path):
     from scenesmith.navigation import stage1_runner as runner
 
     bp = sample(1)
-    invalid = Layout2D([rectangle('actual', bp.rooms[0].room_type, (0, 0, 7, 6)),
-                        rectangle('extra', 'kitchen', (7, 0, 14, 6))])
+    invalid = Layout2D(
+        [
+            rectangle("actual", bp.rooms[0].room_type, (0, 0, 7, 6)),
+            rectangle("extra", "kitchen", (7, 0, 14, 6)),
+        ]
+    )
     calls = []
-    monkeypatch.setattr(runner, 'generate_layout', lambda *a: calls.append(a) or 'unused')
-    monkeypatch.setattr(runner, 'extract_layout_2d', lambda _: invalid)
-    monkeypatch.setattr(runner, 'anchor_blueprint_to_layout',
-                        lambda *a: pytest.fail('Invalid inventory reached anchoring'))
-    with pytest.raises(ValueError, match='Room inventory mismatch'):
+    monkeypatch.setattr(
+        runner, "generate_layout", lambda *a: calls.append(a) or "unused"
+    )
+    monkeypatch.setattr(runner, "extract_layout_2d", lambda _: invalid)
+    monkeypatch.setattr(
+        runner,
+        "anchor_blueprint_to_layout",
+        lambda *a: pytest.fail("Invalid inventory reached anchoring"),
+    )
+    with pytest.raises(ValueError, match="Room inventory mismatch"):
         runner.run(bp, tmp_path)
     assert len(calls) == 2
-    assert not (tmp_path / 'anchored_plan.json').exists()
+    assert not (tmp_path / "anchored_plan.json").exists()
 
 
 def test_landmark_yaw_aligns_plus_y_front_with_approach_vector():
     bp = sample(1)
-    layout = Layout2D([rectangle('actual', bp.rooms[0].room_type, (0, 0, 7, 6))])
+    layout = Layout2D([rectangle("actual", bp.rooms[0].room_type, (0, 0, 7, 6))])
     plan = anchor_blueprint_to_layout(bp, layout)
     for lm in plan.landmark_anchors:
         seg = plan.anchored_segments[lm.anchor_seg_id]
@@ -507,16 +535,18 @@ def test_scene5_like_north_wall_desk_places_width_parallel_to_wall():
     from scenesmith.navigation.corridor_anchor import AnchoredSegment, _finish
 
     bp = sample(1)
-    seg_orig = bp.segments[0].model_copy(update=dict(seg_id=0, action='straight', length_m=1.55))
+    seg_orig = bp.segments[0].model_copy(
+        update=dict(seg_id=0, action="straight", length_m=1.55)
+    )
     bp = bp.model_copy(
         update=dict(
             segments=[seg_orig],
             landmarks=[
                 bp.landmarks[0].model_copy(
                     update=dict(
-                        id='desk_0',
-                        asset_query='desk',
-                        relation='ahead_of_end',
+                        id="desk_0",
+                        asset_query="desk",
+                        relation="ahead_of_end",
                         dist_m=0.8,
                         anchor_seg_id=0,
                     )
@@ -524,17 +554,27 @@ def test_scene5_like_north_wall_desk_places_width_parallel_to_wall():
             ],
         )
     )
-    layout = Layout2D([rectangle('study', bp.rooms[0].room_type, (3.85, 0.0, 7.35, 4.2))])
+    layout = Layout2D(
+        [rectangle("study", bp.rooms[0].room_type, (3.85, 0.0, 7.35, 4.2))]
+    )
     anchored = AnchoredSegment(
         seg_id=0,
-        room_id='study',
-        action='straight',
+        room_id="study",
+        action="straight",
         start_xy=(5.7, 1.468),
         end_xy=(5.7, 3.018),
         yaw_deg=90.0,
         effective_length_m=1.55,
     )
-    plan = _finish(bp, layout, {bp.rooms[0].id: 'study'}, {}, {'study': box(3.85, 0.0, 7.35, 4.2)}, [anchored], (5.7, 1.468, 90.0))
+    plan = _finish(
+        bp,
+        layout,
+        {bp.rooms[0].id: "study"},
+        {},
+        {"study": box(3.85, 0.0, 7.35, 4.2)},
+        [anchored],
+        (5.7, 1.468, 90.0),
+    )
     desk = plan.landmark_anchors[0]
     assert desk.yaw_deg == pytest.approx(180.0)
 
@@ -587,9 +627,30 @@ def test_anchor_detour_jog_chicane_and_corner_pockets_clear_corridor(tmp_path):
         "distractor_blacklist": ["potted plant"],
         "layout_prompt_en": "A large living room.",
         "detour_obstacles": [
-            {"id": "d_chicane", "room_id": "room_0", "anchor_seg_id": 0, "pattern": "chicane", "side": "right", "asset_hint": "coffee table"},
-            {"id": "d_corner", "room_id": "room_0", "anchor_seg_id": 1, "pattern": "corner", "side": "left", "asset_hint": "side table"},
-            {"id": "d_jog", "room_id": "room_0", "anchor_seg_id": 2, "pattern": "jog", "side": "left", "asset_hint": "ottoman"},
+            {
+                "id": "d_chicane",
+                "room_id": "room_0",
+                "anchor_seg_id": 0,
+                "pattern": "chicane",
+                "side": "right",
+                "asset_hint": "coffee table",
+            },
+            {
+                "id": "d_corner",
+                "room_id": "room_0",
+                "anchor_seg_id": 1,
+                "pattern": "corner",
+                "side": "left",
+                "asset_hint": "side table",
+            },
+            {
+                "id": "d_jog",
+                "room_id": "room_0",
+                "anchor_seg_id": 2,
+                "pattern": "jog",
+                "side": "left",
+                "asset_hint": "ottoman",
+            },
         ],
     }
     expanded = NavigationPlanner._expand_detour_obstacles(

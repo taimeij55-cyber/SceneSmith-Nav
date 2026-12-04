@@ -36,8 +36,18 @@ def main():
     )
     queries = ["dining table", "wooden chair"]
     if args.config == "config_hssd_indoor":
-        queries += ["sofa", "armchair", "coffee table", "bookcase", "desk",
-                    "swivel chair", "cabinet", "potted plant", "floor lamp", "tv stand"]
+        queries += [
+            "sofa",
+            "armchair",
+            "coffee table",
+            "bookcase",
+            "desk",
+            "swivel chair",
+            "cabinet",
+            "potted plant",
+            "floor lamp",
+            "tv stand",
+        ]
     for query in queries:
         results = retriever.retrieve_multiple(query, "FURNITURE", max_candidates=1)
         if not results:

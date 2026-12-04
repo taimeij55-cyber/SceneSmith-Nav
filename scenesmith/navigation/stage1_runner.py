@@ -7,30 +7,31 @@ AmbientCG retrieval service enabled by config_hssd_navigation.
 
 import argparse
 import asyncio
-from collections import Counter
 import json
 import logging
 import os
-from pathlib import Path
 import time
 
-from .schema import NavBlueprint
+from collections import Counter
+from pathlib import Path
+
 from .corridor_anchor import (
-    _direction,
     _integrate,
     anchor_blueprint_to_layout,
     extract_layout_2d,
-    render_corridor_preview,
     normalize_room_type,
+    render_corridor_preview,
 )
-
+from .schema import NavBlueprint
 
 PROJECT = Path(__file__).resolve().parents[2]
 
 
 def build_layout_prompt(blueprint):
     """Constrain architecture to the blueprint while leaving room design native."""
-    inventory = [{"id": room.id, "room_type": room.room_type} for room in blueprint.rooms]
+    inventory = [
+        {"id": room.id, "room_type": room.room_type} for room in blueprint.rooms
+    ]
     return (
         blueprint.layout_prompt_en
         + f"\nRequired room inventory (exactly {len(inventory)} rooms): "
@@ -63,17 +64,19 @@ def validate_room_inventory(blueprint, layout):
 def generate_layout(blueprint: NavBlueprint, prompt: str, output_dir: Path) -> Path:
     # bpy must precede Drake imports, matching main.py's native initialization.
     import bpy  # noqa: F401
+
     from hydra import compose, initialize_config_dir
     from omegaconf import OmegaConf
-    from scenesmith.utils.omegaconf import register_resolvers
-    from scenesmith.utils.local_credentials import load_deepseek_credentials
-    from scenesmith.utils.logging import ConsoleLogger, FileLoggingContext
-    from scenesmith.floor_plan_agents.stateful_floor_plan_agent import (
-        StatefulFloorPlanAgent,
-    )
+
     from scenesmith.agent_utils.materials_retrieval_server import (
         MaterialsRetrievalServer,
     )
+    from scenesmith.floor_plan_agents.stateful_floor_plan_agent import (
+        StatefulFloorPlanAgent,
+    )
+    from scenesmith.utils.local_credentials import load_deepseek_credentials
+    from scenesmith.utils.logging import ConsoleLogger, FileLoggingContext
+    from scenesmith.utils.omegaconf import register_resolvers
 
     load_deepseek_credentials()
     os.environ["SCENESMITH_LLM_PROVIDER"] = "deepseek"
@@ -103,11 +106,21 @@ def generate_layout(blueprint: NavBlueprint, prompt: str, output_dir: Path) -> P
         )
         materials_server.start()
         materials_server.wait_until_ready(timeout_s=60.0)
-        OmegaConf.update(cfg.floor_plan_agent, "materials.retrieval_host",
-                         materials_server.host, force_add=True)
-        OmegaConf.update(cfg.floor_plan_agent, "materials.retrieval_port",
-                         materials_server.port, force_add=True)
-        OmegaConf.save(cfg.floor_plan_agent, output_dir / "floor_plan_config.yaml", resolve=True)
+        OmegaConf.update(
+            cfg.floor_plan_agent,
+            "materials.retrieval_host",
+            materials_server.host,
+            force_add=True,
+        )
+        OmegaConf.update(
+            cfg.floor_plan_agent,
+            "materials.retrieval_port",
+            materials_server.port,
+            force_add=True,
+        )
+        OmegaConf.save(
+            cfg.floor_plan_agent, output_dir / "floor_plan_config.yaml", resolve=True
+        )
     try:
         with FileLoggingContext(
             log_file_path=output_dir / "stage1.log", suppress_stdout=False
@@ -220,9 +233,12 @@ def run(blueprint: NavBlueprint, out_dir: Path):
                 base_prompt
                 + "\nLayout correction: "
                 + str(exc)
-                + (". Keep the exact required room inventory."
-                   if str(exc).startswith("Room inventory mismatch:")
-                   else ". Provide larger clear rooms and correctly connected wide doorless openings." + size_hint)
+                + (
+                    ". Keep the exact required room inventory."
+                    if str(exc).startswith("Room inventory mismatch:")
+                    else ". Provide larger clear rooms and correctly connected wide doorless openings."
+                    + size_hint
+                )
             )
             logging.warning("Retrying Layout once: %s", exc)
             continue

@@ -8,10 +8,12 @@ import re
 import shutil
 import tarfile
 import tempfile
+
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
+
 from huggingface_hub import hf_hub_download
 
 LOG = logging.getLogger(__name__)
@@ -99,7 +101,9 @@ class Sam3DObjects:
             self._rows = pq.read_table(path).to_pylist()
         return self._rows
 
-    def search(self, description, category, dimensions=None, top_k=None, exclude_uids=None):
+    def search(
+        self, description, category, dimensions=None, top_k=None, exclude_uids=None
+    ):
         """Weighted name/description retrieval + size ranking; LLM picks a candidate."""
         excluded = set(exclude_uids or ())
         if self._documents is None:

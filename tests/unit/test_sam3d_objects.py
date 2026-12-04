@@ -1,5 +1,6 @@
 import tarfile
 import xml.etree.ElementTree as ET
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -130,9 +131,10 @@ def test_prepared_sdf_becomes_registered_scene_object_without_conversion(
     tmp_path, monkeypatch
 ):
     from omegaconf import OmegaConf
+
     from scenesmith.agent_utils.asset_manager import (
-        AssetManager,
         AssetGenerationRequest,
+        AssetManager,
     )
     from scenesmith.agent_utils.asset_registry import AssetRegistry
     from scenesmith.agent_utils.room import ObjectType

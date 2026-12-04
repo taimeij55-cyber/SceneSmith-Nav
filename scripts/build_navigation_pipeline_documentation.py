@@ -1,20 +1,22 @@
 """Rebuild the evidence-backed navigation pipeline report from retained run logs."""
+
 import ast
 import csv
 import hashlib
 import json
 import re
+
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN = ROOT / 'outputs/nav_natural_demo'
-DOCS = ROOT / 'docs'
-FINAL = RUN / 'final'
-STAMP = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3}) - (.*?) - (\w+) - (.*)$')
+RUN = ROOT / "outputs/nav_natural_demo"
+DOCS = ROOT / "docs"
+FINAL = RUN / "final"
+STAMP = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3}) - (.*?) - (\w+) - (.*)$")
 
 
 def read(p):
@@ -22,24 +24,29 @@ def read(p):
 
 
 def ts(s):
-    return datetime.strptime(s, '%Y-%m-%d %H:%M:%S,%f')
+    return datetime.strptime(s, "%Y-%m-%d %H:%M:%S,%f")
 
 
 def fmt(s):
-    return f'{s:.3f}s（{int(s//60)}分{s%60:05.2f}秒）'
+    return f"{s:.3f}s（{int(s//60)}分{s%60:05.2f}秒）"
 
 
 def table(headers, rows):
     def cell(x):
-        return str(x).replace('|', '\\|').replace('\n', ' ')
-    return '\n'.join(['| ' + ' | '.join(map(cell, headers)) + ' |',
-                      '| ' + ' | '.join(['---']*len(headers)) + ' |'] +
-                     ['| ' + ' | '.join(map(cell, r)) + ' |' for r in rows])
+        return str(x).replace("|", "\\|").replace("\n", " ")
+
+    return "\n".join(
+        [
+            "| " + " | ".join(map(cell, headers)) + " |",
+            "| " + " | ".join(["---"] * len(headers)) + " |",
+        ]
+        + ["| " + " | ".join(map(cell, r)) + " |" for r in rows]
+    )
 
 
 def write_csv(path, records):
     keys = list(dict.fromkeys(k for row in records for k in row))
-    with path.open('w', encoding='utf-8-sig', newline='') as f:
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=keys)
         w.writeheader()
         w.writerows(records)
@@ -52,165 +59,408 @@ def link(p, line=None):
 
 def make_docx(markdown, output):
     # Minimal native Word document; no optional python-docx dependency required.
-    ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
-    ET.register_namespace('w', ns)
-    def w(tag): return '{'+ns+'}'+tag
-    doc = ET.Element(w('document'))
-    body = ET.SubElement(doc, w('body'))
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ET.register_namespace("w", ns)
+
+    def w(tag):
+        return "{" + ns + "}" + tag
+
+    doc = ET.Element(w("document"))
+    body = ET.SubElement(doc, w("body"))
     code = False
     active_table = None
     for line in markdown.splitlines():
-        if line.startswith('```'):
+        if line.startswith("```"):
             code = not code
             continue
-        if line.startswith('|') and re.fullmatch(r'[| :\-]+', line):
+        if line.startswith("|") and re.fullmatch(r"[| :\-]+", line):
             continue
-        if line.startswith('|'):
+        if line.startswith("|"):
             new_table = active_table is None
             if new_table:
-                active_table = ET.SubElement(body, w('tbl'))
-                tp = ET.SubElement(active_table, w('tblPr'))
-                ET.SubElement(tp, w('tblW'), {w('w'):'15000', w('type'):'dxa'})
-                borders = ET.SubElement(tp, w('tblBorders'))
-                for side in ['top','left','bottom','right','insideH','insideV']:
-                    ET.SubElement(borders, w(side), {w('val'):'single',w('sz'):'4',w('color'):'CCCCCC'})
-            row = ET.SubElement(active_table, w('tr'))
+                active_table = ET.SubElement(body, w("tbl"))
+                tp = ET.SubElement(active_table, w("tblPr"))
+                ET.SubElement(tp, w("tblW"), {w("w"): "15000", w("type"): "dxa"})
+                borders = ET.SubElement(tp, w("tblBorders"))
+                for side in ["top", "left", "bottom", "right", "insideH", "insideV"]:
+                    ET.SubElement(
+                        borders,
+                        w(side),
+                        {w("val"): "single", w("sz"): "4", w("color"): "CCCCCC"},
+                    )
+            row = ET.SubElement(active_table, w("tr"))
             if new_table:
-                ET.SubElement(ET.SubElement(row,w('trPr')),w('tblHeader'))
-            for value in re.split(r'(?<!\\)\|',line.strip('|')):
-                cell = ET.SubElement(row,w('tc'))
-                para = ET.SubElement(cell,w('p'))
-                run = ET.SubElement(para,w('r'))
-                rp = ET.SubElement(run,w('rPr'))
-                ET.SubElement(rp,w('rFonts'),{w('ascii'):'Calibri',w('eastAsia'):'宋体'})
-                ET.SubElement(rp,w('sz'),{w('val'):'16'})
-                if new_table:ET.SubElement(rp,w('b'))
-                text = ET.SubElement(run,w('t'))
-                text.text = re.sub(r'\[([^]]+)\]\(([^)]+)\)',r'\1',value.strip()).replace('\\|','|')
+                ET.SubElement(ET.SubElement(row, w("trPr")), w("tblHeader"))
+            for value in re.split(r"(?<!\\)\|", line.strip("|")):
+                cell = ET.SubElement(row, w("tc"))
+                para = ET.SubElement(cell, w("p"))
+                run = ET.SubElement(para, w("r"))
+                rp = ET.SubElement(run, w("rPr"))
+                ET.SubElement(
+                    rp, w("rFonts"), {w("ascii"): "Calibri", w("eastAsia"): "宋体"}
+                )
+                ET.SubElement(rp, w("sz"), {w("val"): "16"})
+                if new_table:
+                    ET.SubElement(rp, w("b"))
+                text = ET.SubElement(run, w("t"))
+                text.text = re.sub(
+                    r"\[([^]]+)\]\(([^)]+)\)", r"\1", value.strip()
+                ).replace("\\|", "|")
             continue
         active_table = None
-        p = ET.SubElement(body, w('p'))
-        props = ET.SubElement(p, w('pPr'))
-        if line.startswith('#'):
-            level = min(3, len(line)-len(line.lstrip('#')))
-            ET.SubElement(props, w('pStyle'), {w('val'): f'Heading{level}'})
-            line = line.lstrip('#').strip()
-        run = ET.SubElement(p, w('r'))
-        rp = ET.SubElement(run, w('rPr'))
-        ET.SubElement(rp, w('rFonts'), {w('ascii'): 'Calibri', w('eastAsia'): '宋体'})
-        ET.SubElement(rp, w('sz'), {w('val'): '18' if line.startswith('|') or code else '21'})
-        text = ET.SubElement(run, w('t'), {'{http://www.w3.org/XML/1998/namespace}space':'preserve'})
-        text.text = re.sub(r'\[([^]]+)\]\(([^)]+)\)', r'\1（\2）', line)
-    section = ET.SubElement(body, w('sectPr'))
-    ET.SubElement(section, w('pgSz'), {w('w'):'16838', w('h'):'11906'})
-    ET.SubElement(section, w('pgMar'), {w('top'):'720', w('bottom'):'720', w('left'):'720', w('right'):'720'})
-    styles = f'''<w:styles xmlns:w="{ns}"><w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'''
-    for i in range(1,4):
+        p = ET.SubElement(body, w("p"))
+        props = ET.SubElement(p, w("pPr"))
+        if line.startswith("#"):
+            level = min(3, len(line) - len(line.lstrip("#")))
+            ET.SubElement(props, w("pStyle"), {w("val"): f"Heading{level}"})
+            line = line.lstrip("#").strip()
+        run = ET.SubElement(p, w("r"))
+        rp = ET.SubElement(run, w("rPr"))
+        ET.SubElement(rp, w("rFonts"), {w("ascii"): "Calibri", w("eastAsia"): "宋体"})
+        ET.SubElement(
+            rp, w("sz"), {w("val"): "18" if line.startswith("|") or code else "21"}
+        )
+        text = ET.SubElement(
+            run, w("t"), {"{http://www.w3.org/XML/1998/namespace}space": "preserve"}
+        )
+        text.text = re.sub(r"\[([^]]+)\]\(([^)]+)\)", r"\1（\2）", line)
+    section = ET.SubElement(body, w("sectPr"))
+    ET.SubElement(section, w("pgSz"), {w("w"): "16838", w("h"): "11906"})
+    ET.SubElement(
+        section,
+        w("pgMar"),
+        {w("top"): "720", w("bottom"): "720", w("left"): "720", w("right"): "720"},
+    )
+    styles = f"""<w:styles xmlns:w="{ns}"><w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style>"""
+    for i in range(1, 4):
         styles += f'<w:style w:type="paragraph" w:styleId="Heading{i}"><w:name w:val="heading {i}"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="{i-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="{34-4*i}"/></w:rPr></w:style>'
-    styles += '</w:styles>'
-    with ZipFile(output, 'w', ZIP_DEFLATED) as z:
-        z.writestr('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')
-        z.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')
-        z.writestr('word/_rels/document.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
-        z.writestr('word/document.xml', ET.tostring(doc, encoding='utf-8', xml_declaration=True))
-        z.writestr('word/styles.xml', styles)
+    styles += "</w:styles>"
+    with ZipFile(output, "w", ZIP_DEFLATED) as z:
+        z.writestr(
+            "[Content_Types].xml",
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+        )
+        z.writestr(
+            "_rels/.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        )
+        z.writestr(
+            "word/_rels/document.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+        )
+        z.writestr(
+            "word/document.xml",
+            ET.tostring(doc, encoding="utf-8", xml_declaration=True),
+        )
+        z.writestr("word/styles.xml", styles)
 
 
 def main():
-    state = read(FINAL/'scene_state.json')
-    plan = read(FINAL/'anchored_plan.json')
-    gt = read(FINAL/'nav_gt.json')
-    manifest = read(FINAL/'stage2_manifest.json')
-    s1 = read(RUN/'stage1/run_summary.json')
-    s2 = read(RUN/'stage2/run_summary.json')
-    stages = [('all', 'stage1', RUN/'stage1/layout_attempt_1/stage1.log')]
-    for r in state['rooms']:
-        stages.append((r, 'stage2', RUN/f'stage2/room_{r}/stage2.log'))
-    for r in state['rooms']:
-        for stage in ['stage3_wall','stage4_ceiling','stage5_manipulands']:
-            stages.append((r,stage,FINAL/f'room_{r}/{stage}/stage.log'))
+    state = read(FINAL / "scene_state.json")
+    plan = read(FINAL / "anchored_plan.json")
+    gt = read(FINAL / "nav_gt.json")
+    manifest = read(FINAL / "stage2_manifest.json")
+    s1 = read(RUN / "stage1/run_summary.json")
+    s2 = read(RUN / "stage2/run_summary.json")
+    stages = [("all", "stage1", RUN / "stage1/layout_attempt_1/stage1.log")]
+    for r in state["rooms"]:
+        stages.append((r, "stage2", RUN / f"stage2/room_{r}/stage2.log"))
+    for r in state["rooms"]:
+        for stage in ["stage3_wall", "stage4_ceiling", "stage5_manipulands"]:
+            stages.append((r, stage, FINAL / f"room_{r}/{stage}/stage.log"))
     events, acquisitions, placements, sources, furniture_windows = [], [], [], [], []
-    for room,stage,path in stages:
-        lines = path.read_text(errors='replace').splitlines()
+    for room, stage, path in stages:
+        lines = path.read_text(errors="replace").splitlines()
         parsed = []
         pending, registered, uid_start = None, None, {}
         scope = None
         last_tool_time = None
-        for lineno,line in enumerate(lines,1):
-            m=STAMP.match(line)
-            if not m: continue
-            t,logger,level,msg=m.groups()
-            e={'timestamp':t,'room_id':room,'stage':stage,'level':level,'message':msg,'source':str(path.relative_to(ROOT)),'line':lineno}
+        for lineno, line in enumerate(lines, 1):
+            m = STAMP.match(line)
+            if not m:
+                continue
+            t, logger, level, msg = m.groups()
+            e = {
+                "timestamp": t,
+                "room_id": room,
+                "stage": stage,
+                "level": level,
+                "message": msg,
+                "source": str(path.relative_to(ROOT)),
+                "line": lineno,
+            }
             parsed.append(e)
-            if 'Tool called:' in msg:
+            if "Tool called:" in msg:
                 last_tool_time = t
-            if any(k in msg for k in ['Tool called:', 'Successfully ', 'Prepared SAM3D object loaded:', 'Populating furniture:', 'postprocessing', 'Simulation completed', 'simulation completed', 'CRITIQUE SCORES']) or level in {'ERROR','WARNING'}:
+            if any(
+                k in msg
+                for k in [
+                    "Tool called:",
+                    "Successfully ",
+                    "Prepared SAM3D object loaded:",
+                    "Populating furniture:",
+                    "postprocessing",
+                    "Simulation completed",
+                    "simulation completed",
+                    "CRITIQUE SCORES",
+                ]
+            ) or level in {"ERROR", "WARNING"}:
                 events.append(e)
-            match = re.search(r"Starting .* asset acquisition for (\d+) items",msg)
-            if match: pending={'start':t,'count':int(match[1])}
-            match = re.search(r'SAM3D Objects (?:needs (\S+) in|cache hit: (\S+))',msg)
-            if match: uid_start[match[1] or match[2]] = t
-            match = re.search(r'Registered asset (\S+) \((.*?)\)',msg)
-            if match: registered=(match[1],match[2],t)
-            match = re.search(r'Prepared SAM3D object loaded: (.*?) -> (\S+)',msg)
+            match = re.search(r"Starting .* asset acquisition for (\d+) items", msg)
             if match:
-                uid=match[2]; start=uid_start.get(uid)
-                acquisitions.append({'room_id':room,'stage':stage,'asset_id':registered[0] if registered else '', 'name':registered[1] if registered else '', 'query':match[1], 'object_uid':uid,'batch_request_time':pending['start'] if pending else '', 'batch_items':pending['count'] if pending else '', 'local_load_start':start or '', 'registered_time':registered[2] if registered else '', 'loaded_time':t,'local_load_seconds':round((ts(t)-ts(start)).total_seconds(),3) if start else '', 'source':str(path.relative_to(ROOT)),'line':lineno})
-            if msg.startswith('Populating furniture:'):
+                pending = {"start": t, "count": int(match[1])}
+            match = re.search(r"SAM3D Objects (?:needs (\S+) in|cache hit: (\S+))", msg)
+            if match:
+                uid_start[match[1] or match[2]] = t
+            match = re.search(r"Registered asset (\S+) \((.*?)\)", msg)
+            if match:
+                registered = (match[1], match[2], t)
+            match = re.search(r"Prepared SAM3D object loaded: (.*?) -> (\S+)", msg)
+            if match:
+                uid = match[2]
+                start = uid_start.get(uid)
+                acquisitions.append(
+                    {
+                        "room_id": room,
+                        "stage": stage,
+                        "asset_id": registered[0] if registered else "",
+                        "name": registered[1] if registered else "",
+                        "query": match[1],
+                        "object_uid": uid,
+                        "batch_request_time": pending["start"] if pending else "",
+                        "batch_items": pending["count"] if pending else "",
+                        "local_load_start": start or "",
+                        "registered_time": registered[2] if registered else "",
+                        "loaded_time": t,
+                        "local_load_seconds": (
+                            round((ts(t) - ts(start)).total_seconds(), 3)
+                            if start
+                            else ""
+                        ),
+                        "source": str(path.relative_to(ROOT)),
+                        "line": lineno,
+                    }
+                )
+            if msg.startswith("Populating furniture:"):
                 if scope:
-                    scope['end']=t; furniture_windows.append(scope)
-                scope={'room_id':room,'furniture_id':msg.split(': ',1)[1],'start':t,'source':str(path.relative_to(ROOT)),'line':lineno}
+                    scope["end"] = t
+                    furniture_windows.append(scope)
+                scope = {
+                    "room_id": room,
+                    "furniture_id": msg.split(": ", 1)[1],
+                    "start": t,
+                    "source": str(path.relative_to(ROOT)),
+                    "line": lineno,
+                }
             # Record direct tool-placement evidence only, not prose in critic replies.
-            if 'Successfully placed' in msg:
-                obj=None
-                match=re.search(r"as object '([^']+)'",msg)
-                if match: obj=match[1]
-                else:
-                    match=re.search(r" as (\S+)(?: on|$)",msg)
-                    if match: obj=match[1]
-                if obj: placements.append({**e,'object_id':obj, 'support_context':scope['furniture_id'] if scope else '', 'tool_to_success_seconds':round((ts(t)-ts(last_tool_time)).total_seconds(),3) if last_tool_time else ''})
-            if ('Successfully created' in msg or 'Created arrangement' in msg) and ('stack' in msg.lower() or 'arrangement' in msg.lower()):
-                match = re.search(r'\b(stack_\d+|filled_container_\d+|pile_\d+)\b',msg)
+            if "Successfully placed" in msg:
+                obj = None
+                match = re.search(r"as object '([^']+)'", msg)
                 if match:
-                    duration = re.search(r' in ([\d.]+)s',msg)
-                    placements.append({**e,'object_id':match[1],'support_context':scope['furniture_id'] if scope else '', 'tool_to_success_seconds':float(duration[1]) if duration else ''})
+                    obj = match[1]
+                else:
+                    match = re.search(r" as (\S+)(?: on|$)", msg)
+                    if match:
+                        obj = match[1]
+                if obj:
+                    placements.append(
+                        {
+                            **e,
+                            "object_id": obj,
+                            "support_context": scope["furniture_id"] if scope else "",
+                            "tool_to_success_seconds": (
+                                round((ts(t) - ts(last_tool_time)).total_seconds(), 3)
+                                if last_tool_time
+                                else ""
+                            ),
+                        }
+                    )
+            if ("Successfully created" in msg or "Created arrangement" in msg) and (
+                "stack" in msg.lower() or "arrangement" in msg.lower()
+            ):
+                match = re.search(r"\b(stack_\d+|filled_container_\d+|pile_\d+)\b", msg)
+                if match:
+                    duration = re.search(r" in ([\d.]+)s", msg)
+                    placements.append(
+                        {
+                            **e,
+                            "object_id": match[1],
+                            "support_context": scope["furniture_id"] if scope else "",
+                            "tool_to_success_seconds": (
+                                float(duration[1]) if duration else ""
+                            ),
+                        }
+                    )
         if scope:
-            scope['end']=parsed[-1]['timestamp']; furniture_windows.append(scope)
-        sources.append({'path':str(path.relative_to(ROOT)),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'first':parsed[0]['timestamp'],'last':parsed[-1]['timestamp'],'lines':len(lines),'http_200_responses':sum('HTTP Request: POST https://api.deepseek.com/responses' in e['message'] and '200 OK' in e['message'] for e in parsed),'tool_calls':sum('Tool called:' in e['message'] for e in parsed)})
+            scope["end"] = parsed[-1]["timestamp"]
+            furniture_windows.append(scope)
+        sources.append(
+            {
+                "path": str(path.relative_to(ROOT)),
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "first": parsed[0]["timestamp"],
+                "last": parsed[-1]["timestamp"],
+                "lines": len(lines),
+                "http_200_responses": sum(
+                    "HTTP Request: POST https://api.deepseek.com/responses"
+                    in e["message"]
+                    and "200 OK" in e["message"]
+                    for e in parsed
+                ),
+                "tool_calls": sum("Tool called:" in e["message"] for e in parsed),
+            }
+        )
     for scope in furniture_windows:
-        scope['seconds']=(ts(scope['end'])-ts(scope['start'])).total_seconds()
+        scope["seconds"] = (ts(scope["end"]) - ts(scope["start"])).total_seconds()
     # Match final objects to registered templates by the geometry file, not by guessed names.
-    registries=[]
-    for room,stage,path in stages:
-        if stage=='stage1':continue
-        for file in path.parent.glob('generated_assets/*/asset_registry.json'):
-            for asset_id,asset in read(file).items():
-                registries.append((room,stage,asset_id,asset))
+    registries = []
+    for room, stage, path in stages:
+        if stage == "stage1":
+            continue
+        for file in path.parent.glob("generated_assets/*/asset_registry.json"):
+            for asset_id, asset in read(file).items():
+                registries.append((room, stage, asset_id, asset))
     objects, members = [], []
-    for room,data in state['rooms'].items():
-        surfaces={sf['surface_id']:oid for oid,o in data['objects'].items() for sf in o.get('support_surfaces',[])}
-        native_room=next(r for r in state['layout']['placed_rooms'] if r['room_id']==room)
-        offset=[native_room['position'][0]+native_room['width']/2,native_room['position'][1]+native_room['depth']/2]
-        for oid,obj in data['objects'].items():
-            info=obj.get('placement_info') or {}; meta=obj['metadata']
-            candidates=[r for r in registries if r[0]==room and r[3].get('geometry_path') and obj.get('geometry_path') and Path(r[3]['geometry_path']).name==Path(obj['geometry_path']).name and Path(r[3]['geometry_path']).parent.name==Path(obj['geometry_path']).parent.name]
-            registered=next((a for a in acquisitions if candidates and a['room_id']==room and a['stage']==candidates[0][1] and a['asset_id']==candidates[0][2]),None)
-            ph=[p for p in placements if p['room_id']==room and p['object_id']==oid]
-            tr=obj['transform']['translation']
-            record={'room_id':room,'object_id':oid,'name':obj['name'],'object_type':obj['object_type'],'stage':candidates[0][1] if candidates else ('stage1' if obj['object_type']=='wall' else 'composite_or_priority'), 'asset_id':candidates[0][2] if candidates else '', 'object_uid':meta.get('object_uid',''),'asset_loaded_time':registered['loaded_time'] if registered else '', 'local_load_seconds':registered['local_load_seconds'] if registered else '', 'first_placement_time':ph[0]['timestamp'] if ph else '', 'first_placement_tool_seconds':ph[0].get('tool_to_success_seconds','') if ph else '', 'last_placement_time':ph[-1]['timestamp'] if ph else '', 'placement_events':len(ph),'support_surface_id':info.get('parent_surface_id',''),'support_object_id':surfaces.get(info.get('parent_surface_id'),'') ,'placement_method':info.get('placement_method',''),'nav_kind':meta.get('nav_kind',''),'immutable':obj['immutable'],'nav_locked':meta.get('nav_locked',False), 'local_xyz':tr,'world_xyz':[tr[0]+offset[0],tr[1]+offset[1],tr[2]],'rotation_wxyz':obj['transform']['rotation_wxyz'],'bbox_min':obj['bbox_min'],'bbox_max':obj['bbox_max'],'description':obj['description']}
+    for room, data in state["rooms"].items():
+        surfaces = {
+            sf["surface_id"]: oid
+            for oid, o in data["objects"].items()
+            for sf in o.get("support_surfaces", [])
+        }
+        native_room = next(
+            r for r in state["layout"]["placed_rooms"] if r["room_id"] == room
+        )
+        offset = [
+            native_room["position"][0] + native_room["width"] / 2,
+            native_room["position"][1] + native_room["depth"] / 2,
+        ]
+        for oid, obj in data["objects"].items():
+            info = obj.get("placement_info") or {}
+            meta = obj["metadata"]
+            candidates = [
+                r
+                for r in registries
+                if r[0] == room
+                and r[3].get("geometry_path")
+                and obj.get("geometry_path")
+                and Path(r[3]["geometry_path"]).name == Path(obj["geometry_path"]).name
+                and Path(r[3]["geometry_path"]).parent.name
+                == Path(obj["geometry_path"]).parent.name
+            ]
+            registered = next(
+                (
+                    a
+                    for a in acquisitions
+                    if candidates
+                    and a["room_id"] == room
+                    and a["stage"] == candidates[0][1]
+                    and a["asset_id"] == candidates[0][2]
+                ),
+                None,
+            )
+            ph = [
+                p for p in placements if p["room_id"] == room and p["object_id"] == oid
+            ]
+            tr = obj["transform"]["translation"]
+            record = {
+                "room_id": room,
+                "object_id": oid,
+                "name": obj["name"],
+                "object_type": obj["object_type"],
+                "stage": (
+                    candidates[0][1]
+                    if candidates
+                    else (
+                        "stage1"
+                        if obj["object_type"] == "wall"
+                        else "composite_or_priority"
+                    )
+                ),
+                "asset_id": candidates[0][2] if candidates else "",
+                "object_uid": meta.get("object_uid", ""),
+                "asset_loaded_time": registered["loaded_time"] if registered else "",
+                "local_load_seconds": (
+                    registered["local_load_seconds"] if registered else ""
+                ),
+                "first_placement_time": ph[0]["timestamp"] if ph else "",
+                "first_placement_tool_seconds": (
+                    ph[0].get("tool_to_success_seconds", "") if ph else ""
+                ),
+                "last_placement_time": ph[-1]["timestamp"] if ph else "",
+                "placement_events": len(ph),
+                "support_surface_id": info.get("parent_surface_id", ""),
+                "support_object_id": surfaces.get(info.get("parent_surface_id"), ""),
+                "placement_method": info.get("placement_method", ""),
+                "nav_kind": meta.get("nav_kind", ""),
+                "immutable": obj["immutable"],
+                "nav_locked": meta.get("nav_locked", False),
+                "local_xyz": tr,
+                "world_xyz": [tr[0] + offset[0], tr[1] + offset[1], tr[2]],
+                "rotation_wxyz": obj["transform"]["rotation_wxyz"],
+                "bbox_min": obj["bbox_min"],
+                "bbox_max": obj["bbox_max"],
+                "description": obj["description"],
+            }
             objects.append(record)
-            for key in ['member_assets','fill_assets']:
-                for i,member in enumerate(meta.get(key,[])):
-                    members.append({'room_id':room,'composite_object_id':oid,'member_group':key,'index':i, 'asset_id':member.get('asset_id',''),'name':member.get('name',''),'transform':member.get('transform',{}),'geometry_path':member.get('geometry_path','')})
-            if 'container_asset' in meta:
-                member=meta['container_asset']; members.append({'room_id':room,'composite_object_id':oid,'member_group':'container_asset','index':0,'asset_id':member.get('asset_id',''),'name':member.get('name',''),'transform':member.get('transform',{}),'geometry_path':member.get('geometry_path','')})
-    evidence={'run':str(RUN.relative_to(ROOT)),'instruction':plan['instruction'],'stage1':s1,'stage2':s2,'stage35':read(FINAL/'pipeline_timings.json'),'sources':sources,'asset_acquisitions':acquisitions,'objects':objects,'composite_members':members,'events':events,'furniture_windows':furniture_windows,'verification':gt['verification']}
-    (DOCS/'navigation_pipeline_evidence.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2))
-    for name,records in [('navigation_objects',objects),('navigation_asset_times',acquisitions),('navigation_events',events),('navigation_composite_members',members)]:
-        write_csv(DOCS/(name+'.csv'),records)
-    parts=[]
-    def add(s):parts.append(s.strip())
-    add('''# SceneSmith 导航场景生成全流程详解与逐物体实测记录
+            for key in ["member_assets", "fill_assets"]:
+                for i, member in enumerate(meta.get(key, [])):
+                    members.append(
+                        {
+                            "room_id": room,
+                            "composite_object_id": oid,
+                            "member_group": key,
+                            "index": i,
+                            "asset_id": member.get("asset_id", ""),
+                            "name": member.get("name", ""),
+                            "transform": member.get("transform", {}),
+                            "geometry_path": member.get("geometry_path", ""),
+                        }
+                    )
+            if "container_asset" in meta:
+                member = meta["container_asset"]
+                members.append(
+                    {
+                        "room_id": room,
+                        "composite_object_id": oid,
+                        "member_group": "container_asset",
+                        "index": 0,
+                        "asset_id": member.get("asset_id", ""),
+                        "name": member.get("name", ""),
+                        "transform": member.get("transform", {}),
+                        "geometry_path": member.get("geometry_path", ""),
+                    }
+                )
+    evidence = {
+        "run": str(RUN.relative_to(ROOT)),
+        "instruction": plan["instruction"],
+        "stage1": s1,
+        "stage2": s2,
+        "stage35": read(FINAL / "pipeline_timings.json"),
+        "sources": sources,
+        "asset_acquisitions": acquisitions,
+        "objects": objects,
+        "composite_members": members,
+        "events": events,
+        "furniture_windows": furniture_windows,
+        "verification": gt["verification"],
+    }
+    (DOCS / "navigation_pipeline_evidence.json").write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2)
+    )
+    for name, records in [
+        ("navigation_objects", objects),
+        ("navigation_asset_times", acquisitions),
+        ("navigation_events", events),
+        ("navigation_composite_members", members),
+    ]:
+        write_csv(DOCS / (name + ".csv"), records)
+    parts = []
+
+    def add(s):
+        parts.append(s.strip())
+
+    add(
+        """# SceneSmith 导航场景生成全流程详解与逐物体实测记录
 
 更新日期：2026-11-27（Asia/Shanghai）。主样本：`outputs/nav_natural_demo`。本报告基于保留的原始日志、配置快照、最终场景状态和当前源码重建；不是仅根据 Prompt 解释理想流程。
 
@@ -226,11 +476,49 @@ def main():
 
 逐资产“局部加载耗时”从该资产 UID 的 needs/cache hit 日志到 loaded 日志，主要包括缓存提取、文件复制、缩放和登记，不能代表完整检索、LLM 重排与决策时间。批次请求到完成是共享等待窗口，不可对每个资产分别求和。HTTP 200 日志通常是响应头到达时间，流式响应还可能在继续，既不是完整推理结束时刻也不是独立模型耗时。
 
-最终 JSON 中的对象数量不等于资产模板数量、不等于物理刚体数量，也不等于 Blender 网格数。一个模板可多次实例化；stack/filled_container 可把多个成员合为一个场景对象；建筑门窗与地板也可能在 layout/模型结构中而不在 rooms.objects 计数里。''')
-    add('## 2. 主样本结果与机器人参数\n\n导航指令：`'+plan['instruction']+'`。\n\n'+table(['参数','值'],[(k,v) for k,v in plan['robot_profile'].items()])+ '\n\n'+table(['验收指标','实测值'],gt['verification'].items()))
-    add(table(['房间','wall','furniture','wall_mounted','ceiling_mounted','manipuland','合计'],[[r]+[Counter(o['object_type'] for o in d['objects'].values())[t] for t in ['wall','furniture','wall_mounted','ceiling_mounted','manipuland']]+[len(d['objects'])] for r,d in state['rooms'].items()]))
-    add('''机器人 agent_radius=0.25m 是硬碰撞半径；safe_distance=0.50m 是希望维持的路径净空半径；robot_height=0.60m 与 z_min=0.03m 定义障碍高度切片。相机高度 0.50m 是成像参数，不是碰撞体高度。门洞至少 1.20m。验收 min_clearance 是路径采样点到占据栅格单元的欧氏距离，不是家具中心距，也不是三维网格最近距离。''')
-    add('''## 3. 总体执行顺序：先建筑、再家具、再逐房间补全
+最终 JSON 中的对象数量不等于资产模板数量、不等于物理刚体数量，也不等于 Blender 网格数。一个模板可多次实例化；stack/filled_container 可把多个成员合为一个场景对象；建筑门窗与地板也可能在 layout/模型结构中而不在 rooms.objects 计数里。"""
+    )
+    add(
+        "## 2. 主样本结果与机器人参数\n\n导航指令：`"
+        + plan["instruction"]
+        + "`。\n\n"
+        + table(["参数", "值"], [(k, v) for k, v in plan["robot_profile"].items()])
+        + "\n\n"
+        + table(["验收指标", "实测值"], gt["verification"].items())
+    )
+    add(
+        table(
+            [
+                "房间",
+                "wall",
+                "furniture",
+                "wall_mounted",
+                "ceiling_mounted",
+                "manipuland",
+                "合计",
+            ],
+            [
+                [r]
+                + [
+                    Counter(o["object_type"] for o in d["objects"].values())[t]
+                    for t in [
+                        "wall",
+                        "furniture",
+                        "wall_mounted",
+                        "ceiling_mounted",
+                        "manipuland",
+                    ]
+                ]
+                + [len(d["objects"])]
+                for r, d in state["rooms"].items()
+            ],
+        )
+    )
+    add(
+        """机器人 agent_radius=0.25m 是硬碰撞半径；safe_distance=0.50m 是希望维持的路径净空半径；robot_height=0.60m 与 z_min=0.03m 定义障碍高度切片。相机高度 0.50m 是成像参数，不是碰撞体高度。门洞至少 1.20m。验收 min_clearance 是路径采样点到占据栅格单元的欧氏距离，不是家具中心距，也不是三维网格最近距离。"""
+    )
+    add(
+        """## 3. 总体执行顺序：先建筑、再家具、再逐房间补全
 
 ```mermaid
 flowchart TD
@@ -252,11 +540,30 @@ flowchart TD
 
 注意 Stage 2 先遍历所有房间；Stage 3–5 则按房间循环，先完成玄关 3→4→5，再做客厅 3→4→5。不是全屋 Stage 3 结束再统一 Stage 4。房间顺序来自 room_id_map 的真实房间值去重顺序，而非硬编码玄关/客厅。
 
-同一 Stage 5 房间也不是全部小物体都摆完才交给模型看：先 VLM 选要布置的家具，之后每件家具分别观察、设计、摆放、批评和修改，期间可以反复渲染观察。一个 generate_assets 请求可能批量选十几种资产，实例却分几轮放置。并行候选选择与串行实例摆放并不矛盾。''')
-    timing_rows=[['Stage 1 布局','全局',s1[0]['layout_seconds']],['Stage 1 放线及预览','全局',s1[0]['anchor_and_preview_seconds']]]+[['Stage 2',x['room_id'],x['seconds']] for x in s2]+[[x['stage'],x['room_id'],x['seconds']] for x in evidence['stage35']]
-    total=sum(r[2] for r in timing_rows)
-    add('## 4. 有记录的阶段耗时\n\n'+table(['阶段','作用域','秒','分秒','占已记录阶段合计'],[[r,s,f'{t:.3f}',fmt(t),f'{t/total*100:.2f}%'] for r,s,t in timing_rows])+f'\n\n以上串行阶段计时合计 **{fmt(total)}**。不含未记录的 Stage 0、阶段间初始化、最终整屋导出/验收与后补视频，不能称为完整端到端精确总耗时。')
-    add('''## 5. Stage 0：从自然语言到 NavBlueprint
+同一 Stage 5 房间也不是全部小物体都摆完才交给模型看：先 VLM 选要布置的家具，之后每件家具分别观察、设计、摆放、批评和修改，期间可以反复渲染观察。一个 generate_assets 请求可能批量选十几种资产，实例却分几轮放置。并行候选选择与串行实例摆放并不矛盾。"""
+    )
+    timing_rows = (
+        [
+            ["Stage 1 布局", "全局", s1[0]["layout_seconds"]],
+            ["Stage 1 放线及预览", "全局", s1[0]["anchor_and_preview_seconds"]],
+        ]
+        + [["Stage 2", x["room_id"], x["seconds"]] for x in s2]
+        + [[x["stage"], x["room_id"], x["seconds"]] for x in evidence["stage35"]]
+    )
+    total = sum(r[2] for r in timing_rows)
+    add(
+        "## 4. 有记录的阶段耗时\n\n"
+        + table(
+            ["阶段", "作用域", "秒", "分秒", "占已记录阶段合计"],
+            [
+                [r, s, f"{t:.3f}", fmt(t), f"{t/total*100:.2f}%"]
+                for r, s, t in timing_rows
+            ],
+        )
+        + f"\n\n以上串行阶段计时合计 **{fmt(total)}**。不含未记录的 Stage 0、阶段间初始化、最终整屋导出/验收与后补视频，不能称为完整端到端精确总耗时。"
+    )
+    add(
+        """## 5. Stage 0：从自然语言到 NavBlueprint
 
 入口 `NavigationPlanner.plan(instruction)`；`pipeline.main()` 从 --prompt 启动时先实例化 RobotProfile，再调用规划器。--blueprint 则从 JSON 读入并校验，跳过这次 LLM 调用。
 
@@ -268,9 +575,39 @@ layout_prompt_en 约束只描述房间类型、风格、空间形态、连接顺
 
 schema.py 进行房间引用、过门连通、动作长度/转角、地标绑定等校验；过门前一段 end_blocking 必须 none；wall_or_furniture_ahead 前向探测范围为 [0.45,1.00]m，与其他平移段距离阈值 0.25m，避免把折返中途的来路当成可放障碍的尽头；正常转弯不应被旧 [0.15,0.85]m 探针误杀。landmark_ahead 必须存在相同 anchor_seg_id 的 ahead_of_end 地标，侧面 target 不能冒充前方目标；地标原始 asset_query 自动小写去重并入黑名单。
 
-本次 Stage 0 没有独立持久化的调用起止计时，故不填过去文档中的 15–25 秒猜测。蓝图保存在 stage1/blueprint.json，可审查模型实际输出。''')
-    add('## 5.1 本次实际运动段\n\n'+table(['seg_id','真实房间','action','start_xy','end_xy','yaw_deg','实际长度m'],[[s[k] for k in ['seg_id','room_id','action','start_xy','end_xy','yaw_deg','effective_length_m']] for s in plan['anchored_segments']]))
-    add('''## 6. Stage 1：原生户型、材质、门洞与确定性放线
+本次 Stage 0 没有独立持久化的调用起止计时，故不填过去文档中的 15–25 秒猜测。蓝图保存在 stage1/blueprint.json，可审查模型实际输出。"""
+    )
+    add(
+        "## 5.1 本次实际运动段\n\n"
+        + table(
+            [
+                "seg_id",
+                "真实房间",
+                "action",
+                "start_xy",
+                "end_xy",
+                "yaw_deg",
+                "实际长度m",
+            ],
+            [
+                [
+                    s[k]
+                    for k in [
+                        "seg_id",
+                        "room_id",
+                        "action",
+                        "start_xy",
+                        "end_xy",
+                        "yaw_deg",
+                        "effective_length_m",
+                    ]
+                ]
+                for s in plan["anchored_segments"]
+            ],
+        )
+    )
+    add(
+        """## 6. Stage 1：原生户型、材质、门洞与确定性放线
 
 `stage1_runner.run(blueprint,out_dir)` 保存蓝图，调用 `generate_layout`。后者先 import bpy 再加载 Drake 相关类，使用 Hydra config_hssd_navigation，按蓝图房间数选择 native mode，透传 min_door_width，记录 floor_plan_config.yaml 和 layout_prompt.txt。
 
@@ -300,9 +637,28 @@ ahead_of_end 的最小偏距=safe_distance+0.30m=0.80m，地标中心离墙至�
 
 侧面地标在段中点取样，target 取靠终点 80% 处，侧移至少 max(dist_m,safe_distance+0.25)。yaw 面向路径停靠点。wall_or_furniture_ahead 如终点前方 0.5–1.1m 有真实墙则记 blocked_by_wall；否则生成前方约 0.65–0.95m 的阻挡区，留给 Stage 2 实体家具表达“前方尽头”。
 
-输出 anchored_plan.json 的所有走廊与地标位置都是世界坐标；corridor_preview.png 只验几何计划，不表示真实家具已经生成。''')
-    add('## 6.4 本次房间和门洞的真实几何\n\n'+table(['room_id','position（布局角点）','width','depth'],[[r[k] for k in ['room_id','position','width','depth']] for r in state['layout']['placed_rooms']])+ '\n\n'+table(['door_id','room_a','room_b','width','height'],[[d.get(k) for k in ['id','room_a','room_b','width','height']] for d in state['layout']['doors']]))
-    add('''## 7. Stage 2：关键物先落位、家具 Agent 再填充
+输出 anchored_plan.json 的所有走廊与地标位置都是世界坐标；corridor_preview.png 只验几何计划，不表示真实家具已经生成。"""
+    )
+    add(
+        "## 6.4 本次房间和门洞的真实几何\n\n"
+        + table(
+            ["room_id", "position（布局角点）", "width", "depth"],
+            [
+                [r[k] for k in ["room_id", "position", "width", "depth"]]
+                for r in state["layout"]["placed_rooms"]
+            ],
+        )
+        + "\n\n"
+        + table(
+            ["door_id", "room_a", "room_b", "width", "height"],
+            [
+                [d.get(k) for k in ["id", "room_a", "room_b", "width", "height"]]
+                for d in state["layout"]["doors"]
+            ],
+        )
+    )
+    add(
+        """## 7. Stage 2：关键物先落位、家具 Agent 再填充
 
 `stage2_runner.run(stage1_dir,out_dir)` 读取最后一次成功布局，复制到 stage2/layout，以真实 HouseLayout 构造每个 RoomScene。使用 config_sam3d_objects_158 的 backend 参数，而非把其中餐厅 Prompt 当成当前导航指令。运行时 fallback_source=None，所以当前导航适配器真正缺资产时不会自动转 HSSD；资产管理器具备 HSSD fallback 能力，不代表本入口启用了它。
 
@@ -328,9 +684,15 @@ is_blacklisted_asset 是小写、分词、词组匹配，并可读取原始检�
 
 Stage2Constraints.check_mutable、check_rescale、check_restore 与 RoomScene 工具挂钩保护对象。后续阶段 FinalNavigationConstraints 对锁定对象快照检查 transform、bbox、scale、geometry/SDF 路径、immutable 与 metadata；HSM 可以补充 support_surfaces，但不能借此移动对象。Drake 导出/物理合并对 nav_locked 对象也做固定与保留处理。
 
-输出：每房间 scene_state、资产 registry 与网格/SDF、stage2_manifest.json、全屋 checkpoint scene_state.json、stage2_preview.png 和 run_summary。预览中的蓝色为锁定地标或支撑家具，橙色阻挡物，灰色背景家具，黄色走廊。''')
-    add('## 7.4 本次关键物清单\n\n```json\n'+json.dumps(manifest,ensure_ascii=False,indent=2)+'\n```')
-    add('''## 8. Stage 3：墙面物体
+输出：每房间 scene_state、资产 registry 与网格/SDF、stage2_manifest.json、全屋 checkpoint scene_state.json、stage2_preview.png 和 run_summary。预览中的蓝色为锁定地标或支撑家具，橙色阻挡物，灰色背景家具，黄色走廊。"""
+    )
+    add(
+        "## 7.4 本次关键物清单\n\n```json\n"
+        + json.dumps(manifest, ensure_ascii=False, indent=2)
+        + "\n```"
+    )
+    add(
+        """## 8. Stage 3：墙面物体
 
 `pipeline.continue_stage35` 为房间构造 StatefulWallAgent，调用 add_wall_objects(scene,nav_plan,nav_layout,nav_manifest)。prepare_navigation 会移除旧注入块、按当前房间重新生成局部坐标约束，避免恢复旧世界坐标长 Prompt。
 
@@ -370,8 +732,10 @@ placement_info.parent_surface_id 不是家具 ID，需要通过同房间家具 s
 
 反复渲染（家具选择、局部观察、修改后观察）、多 Agent 工具往返、批量语义重排、支撑表面提取、堆叠仿真、移除重摆、最终 critique、每家具 IK 碰撞投影与物理沉降会叠加。本次客厅 Stage 5 约 3653 秒，不能只用“物体数多”解释，也不能全部归因于 GPU 资产生成。本次日志有多次精细摆放、删除与重建、比较 checkpoint。
 
-当前没有因先前讨论自动关闭 per_furniture_postprocessing；快速模式曾被建议，但应以当前合成配置/实际日志为准，不能把建议写成已实现优化。若以后关闭后处理，还要单独处理 stack/fill/pile 工具内部仿真。最终导航净空、地标锁定与邻域干扰验收不应为了省装饰仿真而关闭。''')
-    add('''## 11. 资产获取、模型调用与并行边界
+当前没有因先前讨论自动关闭 per_furniture_postprocessing；快速模式曾被建议，但应以当前合成配置/实际日志为准，不能把建议写成已实现优化。若以后关闭后处理，还要单独处理 stack/fill/pile 工具内部仿真。最终导航净空、地标锁定与邻域干扰验收不应为了省装饰仿真而关闭。"""
+    )
+    add(
+        """## 11. 资产获取、模型调用与并行边界
 
 AssetManager.generate_assets → _retrieve_sam3d_objects → Sam3DObjects.search/select/copy_to → _create_scene_object → AssetRegistry。search 基于元数据和词项匹配排序，类别/尺寸限制参与候选；select 可用 LLM 重排 top-k。当前通常 top_k=16、parallel_workers=4，精确配置见 furniture_config 与对应阶段配置。
 
@@ -381,9 +745,26 @@ AssetManager.generate_assets → _retrieve_sam3d_objects → Sam3DObjects.search
 
 模型分工：DeepSeek 经 OpenAI 风格接口负责 Planner、Designer、Critic、候选重排、VLM 观察相关推理与可能的会话压缩；CLIP 服务用于 AmbientCG 材质检索；HSM 用于支撑面几何提取；Blender 渲染用于提供观察图；Drake/优化求解器进行几何与物理检查；Shapely/numpy/scipy 进行确定性放线和栅格验收。资产来自预生成库，不意味着所有阶段无模型调用。
 
-下表仅统计每份独立阶段日志中的 DeepSeek responses HTTP 200 行与 Tool called 行，未重复计入复制到 final 的 Stage 1/2 日志。单个 HTTP 请求不能仅凭 endpoint 判定是哪位 Agent，故不伪造逐 Agent 精确 API 时长。''')
-    add(table(['房间','阶段','日志首时刻','日志末时刻','HTTP200行','Tool调用行'],[[r,s,src['first'],src['last'],src['http_200_responses'],src['tool_calls']] for (r,s,_),src in zip(stages,sources)]))
-    add('''## 12. 整屋导出、终态验收和自动导航视频
+下表仅统计每份独立阶段日志中的 DeepSeek responses HTTP 200 行与 Tool called 行，未重复计入复制到 final 的 Stage 1/2 日志。单个 HTTP 请求不能仅凭 endpoint 判定是哪位 Agent，故不伪造逐 Agent 精确 API 时长。"""
+    )
+    add(
+        table(
+            ["房间", "阶段", "日志首时刻", "日志末时刻", "HTTP200行", "Tool调用行"],
+            [
+                [
+                    r,
+                    s,
+                    src["first"],
+                    src["last"],
+                    src["http_200_responses"],
+                    src["tool_calls"],
+                ]
+                for (r, s, _), src in zip(stages, sources)
+            ],
+        )
+    )
+    add(
+        """## 12. 整屋导出、终态验收和自动导航视频
 
 ### 12.1 3D 场景如何保存
 
@@ -413,29 +794,201 @@ sample_waypoints 对平移段按不超过 0.20m 间距采样，保留转向 yaw�
 
 Cycles CPU、8 samples、降噪、16 threads，保留模型材质，每房间增加面积补光以便低视角看清室内。装饰灯具并不自动等于真实发光灯。源 house.blend 不覆盖；输出 MP4(H.264)、camera_trajectory.json、三个 preview PNG。preview_turn 当前取时间中点帧，不保证恰好为转弯中点。
 
-历史这个视频是之后单独渲染，只有播放时长与文件验证，没有可信的 pipeline 渲染耗时字段；当前未来运行会在 pipeline_timings 加 room_id=__house__、stage=navigation_video 条目。视频渲染会增加总耗时，评测须分别报告场景生成耗时与视频交付耗时。''')
-    add('## 13. Stage 5 逐承重家具处理顺序和时间窗口\n\n时间从 Populating furniture 开始，到下一件家具开始（末件到日志结尾）。包含当前家具工作流、后处理及可能清理；不是单个 LLM 推理时间。\n\n'+table(['房间','处理家具','开始','窗口结束','窗口秒数','证据'],[[x['room_id'],x['furniture_id'],x['start'],x['end'],f"{x['seconds']:.3f}",link(ROOT/x['source'],x['line'])] for x in furniture_windows]))
-    add('## 14. 逐资产模板获取记录\n\n以下覆盖日志中成功 loaded 的模板，包括最后未保留或只作为复合成员的模板。批次请求时间是共享调用起点，局部加载起点在候选选择之后；局部耗时未含整个模型决策。按记录时间全局排序，不能解释为所有选择请求串行。\n\n'+table(['房间/阶段','模板ID','原库UID','批次请求','局部起点','loaded','局部秒','证据'],[[a['room_id']+'/'+a['stage'],a['asset_id'],a['object_uid'],a['batch_request_time'],a['local_load_start'],a['loaded_time'],a['local_load_seconds'],link(ROOT/a['source'],a['line'])] for a in sorted(acquisitions,key=lambda a:a['loaded_time'])]))
-    add('''## 15. 最终逐物体清单、最早落位时间与支撑关系
+历史这个视频是之后单独渲染，只有播放时长与文件验证，没有可信的 pipeline 渲染耗时字段；当前未来运行会在 pipeline_timings 加 room_id=__house__、stage=navigation_video 条目。视频渲染会增加总耗时，评测须分别报告场景生成耗时与视频交付耗时。"""
+    )
+    add(
+        "## 13. Stage 5 逐承重家具处理顺序和时间窗口\n\n时间从 Populating furniture 开始，到下一件家具开始（末件到日志结尾）。包含当前家具工作流、后处理及可能清理；不是单个 LLM 推理时间。\n\n"
+        + table(
+            ["房间", "处理家具", "开始", "窗口结束", "窗口秒数", "证据"],
+            [
+                [
+                    x["room_id"],
+                    x["furniture_id"],
+                    x["start"],
+                    x["end"],
+                    f"{x['seconds']:.3f}",
+                    link(ROOT / x["source"], x["line"]),
+                ]
+                for x in furniture_windows
+            ],
+        )
+    )
+    add(
+        "## 14. 逐资产模板获取记录\n\n以下覆盖日志中成功 loaded 的模板，包括最后未保留或只作为复合成员的模板。批次请求时间是共享调用起点，局部加载起点在候选选择之后；局部耗时未含整个模型决策。按记录时间全局排序，不能解释为所有选择请求串行。\n\n"
+        + table(
+            [
+                "房间/阶段",
+                "模板ID",
+                "原库UID",
+                "批次请求",
+                "局部起点",
+                "loaded",
+                "局部秒",
+                "证据",
+            ],
+            [
+                [
+                    a["room_id"] + "/" + a["stage"],
+                    a["asset_id"],
+                    a["object_uid"],
+                    a["batch_request_time"],
+                    a["local_load_start"],
+                    a["loaded_time"],
+                    a["local_load_seconds"],
+                    link(ROOT / a["source"], a["line"]),
+                ]
+                for a in sorted(acquisitions, key=lambda a: a["loaded_time"])
+            ],
+        )
+    )
+    add(
+        """## 15. 最终逐物体清单、最早落位时间与支撑关系
 
 下面每一行来自最终 scene_state.json，因而包括 113 个最终对象，而非只列“好看的例子”。局部加载秒数匹配同房间/阶段 registry 的几何路径；共享一个模板的多个实例会重复显示同一加载耗时，统计时必须按模板去重。
 
 首次落位来自原生工具 Successfully placed/created 的直接日志。没有匹配时写“未记录/非直接放置”，包括建筑墙、导航预放置和部分复合创建；不能用文件修改时间代替。当前对象 ID 可能在工作流中被删除后重用，所以“首次”是该 ID 在该房间日志里的最早放置事件，不保证是最终幸存生命周期的精确起点。最终坐标来自 JSON，不是首次落位坐标。最后移动/物理更新另见事件 CSV。
 
-墙面安装关系优先看日志的 on wall 与原生放置数据，不伪造 surface 支撑；普通家具和墙体没有 parent_surface_id 是正常情况。''')
-    for room in state['rooms']:
-        add('### 15.'+str(list(state['rooms']).index(room)+1)+' '+room+'\n\n'+table(['对象ID','类别/阶段','资产模板','loaded','局部加载秒','最早直接落位','支撑对象/面','nav锁定','最终世界XYZ'],[[o['object_id'],o['object_type']+'/'+o['stage'],o['asset_id'] or '非独立模板/未匹配',o['asset_loaded_time'] or '未记录',o['local_load_seconds'],o['first_placement_time'] or '未记录/非直接放置',(o['support_object_id'] or '—')+'/'+(o['support_surface_id'] or '—'),str(o['nav_locked'])+'/'+o['nav_kind'],[round(v,4) for v in o['world_xyz']]] for o in objects if o['room_id']==room]))
-    add('## 16. 支撑关系树：承重家具 → 表面 → 小物体\n\n只列已在最终状态反查到的明确 surface 关系。空间邻近关系不等于承重或父子关系。')
-    groups=defaultdict(list)
+墙面安装关系优先看日志的 on wall 与原生放置数据，不伪造 surface 支撑；普通家具和墙体没有 parent_surface_id 是正常情况。"""
+    )
+    for room in state["rooms"]:
+        add(
+            "### 15."
+            + str(list(state["rooms"]).index(room) + 1)
+            + " "
+            + room
+            + "\n\n"
+            + table(
+                [
+                    "对象ID",
+                    "类别/阶段",
+                    "资产模板",
+                    "loaded",
+                    "局部加载秒",
+                    "最早直接落位",
+                    "支撑对象/面",
+                    "nav锁定",
+                    "最终世界XYZ",
+                ],
+                [
+                    [
+                        o["object_id"],
+                        o["object_type"] + "/" + o["stage"],
+                        o["asset_id"] or "非独立模板/未匹配",
+                        o["asset_loaded_time"] or "未记录",
+                        o["local_load_seconds"],
+                        o["first_placement_time"] or "未记录/非直接放置",
+                        (o["support_object_id"] or "—")
+                        + "/"
+                        + (o["support_surface_id"] or "—"),
+                        str(o["nav_locked"]) + "/" + o["nav_kind"],
+                        [round(v, 4) for v in o["world_xyz"]],
+                    ]
+                    for o in objects
+                    if o["room_id"] == room
+                ],
+            )
+        )
+    add(
+        "## 16. 支撑关系树：承重家具 → 表面 → 小物体\n\n只列已在最终状态反查到的明确 surface 关系。空间邻近关系不等于承重或父子关系。"
+    )
+    groups = defaultdict(list)
     for o in objects:
-        if o['support_object_id']:groups[(o['room_id'],o['support_object_id'],o['support_surface_id'])].append(o['object_id'])
-    add(table(['房间','承重家具','支撑面','最终子对象'],[[*k,', '.join(v)] for k,v in groups.items()]))
-    add('## 17. 复合对象内部成员展开\n\n这些成员不是新增 rooms.objects 记录，不应与对象总数相加后宣称场景 JSON 有更多对象。成员 metadata.transform 沿用原生存储坐标语义，不在本报告中擅自再加一次父变换；其 world 解释应结合复合 SDF 模型结构。\n\n'+table(['房间','复合对象','成员组/序号','模板ID','成员名','原生记录 translation'],[[m['room_id'],m['composite_object_id'],str(m['member_group'])+'/'+str(m['index']),m['asset_id'],m['name'],m['transform'].get('translation','')] for m in members]))
-    add('## 18. 成功放置的详细时间顺序（含后来被删除的尝试）\n\n下表是工具实际成功执行顺序，不是最终对象列表；同一 ID 重建可出现多次。放置操作秒数为最近一次 Tool called 到成功行的间隔，复合对象优先使用日志显式报告的 in Ns；仅度量这次放置工具，非资产检索或整个物体生命周期，多个工具交错时不能视为严格独立性能基准。完整 Tool、异常、postprocessing 等事件见 navigation_events.csv。\n\n'+table(['时刻','房间/阶段','对象ID','当时承重家具上下文','放置操作秒数','执行结果与证据'],[[p['timestamp'],p['room_id']+'/'+p['stage'],p['object_id'],p['support_context'],p.get('tool_to_success_seconds',''),p['message']+' '+link(ROOT/p['source'],p['line'])] for p in sorted(placements,key=lambda p:p['timestamp'])]))
-    add('## 19. 本次物理仿真与错误证据\n\n下表是日志显式报告的仿真耗时事件，可能是子操作且可能包含同一工作流内部步骤，不能与整个 Stage 5 时长再相加；它们用于定位慢操作。警告/失败不代表最终失败，要结合之后修复和最终 verification。\n\n'+table(['时间','房间/阶段','事件','证据'],[[e['timestamp'],e['room_id']+'/'+e['stage'],e['message'],link(ROOT/e['source'],e['line'])] for e in events if re.search(r'[Ss]imulation completed in',e['message'])]))
-    errors=[e for e in events if e['level']=='ERROR' and not 'No active trace' in e['message']]
-    add('### 19.1 实际错误行（不包含通用 No active trace 提示）\n\n'+table(['时间','阶段','错误摘要','证据'],[[e['timestamp'],e['stage'],e['message'][:400],link(ROOT/e['source'],e['line'])] for e in errors]))
-    add('''## 20. 文件契约与恢复边界
+        if o["support_object_id"]:
+            groups[
+                (o["room_id"], o["support_object_id"], o["support_surface_id"])
+            ].append(o["object_id"])
+    add(
+        table(
+            ["房间", "承重家具", "支撑面", "最终子对象"],
+            [[*k, ", ".join(v)] for k, v in groups.items()],
+        )
+    )
+    add(
+        "## 17. 复合对象内部成员展开\n\n这些成员不是新增 rooms.objects 记录，不应与对象总数相加后宣称场景 JSON 有更多对象。成员 metadata.transform 沿用原生存储坐标语义，不在本报告中擅自再加一次父变换；其 world 解释应结合复合 SDF 模型结构。\n\n"
+        + table(
+            [
+                "房间",
+                "复合对象",
+                "成员组/序号",
+                "模板ID",
+                "成员名",
+                "原生记录 translation",
+            ],
+            [
+                [
+                    m["room_id"],
+                    m["composite_object_id"],
+                    str(m["member_group"]) + "/" + str(m["index"]),
+                    m["asset_id"],
+                    m["name"],
+                    m["transform"].get("translation", ""),
+                ]
+                for m in members
+            ],
+        )
+    )
+    add(
+        "## 18. 成功放置的详细时间顺序（含后来被删除的尝试）\n\n下表是工具实际成功执行顺序，不是最终对象列表；同一 ID 重建可出现多次。放置操作秒数为最近一次 Tool called 到成功行的间隔，复合对象优先使用日志显式报告的 in Ns；仅度量这次放置工具，非资产检索或整个物体生命周期，多个工具交错时不能视为严格独立性能基准。完整 Tool、异常、postprocessing 等事件见 navigation_events.csv。\n\n"
+        + table(
+            [
+                "时刻",
+                "房间/阶段",
+                "对象ID",
+                "当时承重家具上下文",
+                "放置操作秒数",
+                "执行结果与证据",
+            ],
+            [
+                [
+                    p["timestamp"],
+                    p["room_id"] + "/" + p["stage"],
+                    p["object_id"],
+                    p["support_context"],
+                    p.get("tool_to_success_seconds", ""),
+                    p["message"] + " " + link(ROOT / p["source"], p["line"]),
+                ]
+                for p in sorted(placements, key=lambda p: p["timestamp"])
+            ],
+        )
+    )
+    add(
+        "## 19. 本次物理仿真与错误证据\n\n下表是日志显式报告的仿真耗时事件，可能是子操作且可能包含同一工作流内部步骤，不能与整个 Stage 5 时长再相加；它们用于定位慢操作。警告/失败不代表最终失败，要结合之后修复和最终 verification。\n\n"
+        + table(
+            ["时间", "房间/阶段", "事件", "证据"],
+            [
+                [
+                    e["timestamp"],
+                    e["room_id"] + "/" + e["stage"],
+                    e["message"],
+                    link(ROOT / e["source"], e["line"]),
+                ]
+                for e in events
+                if re.search(r"[Ss]imulation completed in", e["message"])
+            ],
+        )
+    )
+    errors = [
+        e
+        for e in events
+        if e["level"] == "ERROR" and not "No active trace" in e["message"]
+    ]
+    add(
+        "### 19.1 实际错误行（不包含通用 No active trace 提示）\n\n"
+        + table(
+            ["时间", "阶段", "错误摘要", "证据"],
+            [
+                [
+                    e["timestamp"],
+                    e["stage"],
+                    e["message"][:400],
+                    link(ROOT / e["source"], e["line"]),
+                ]
+                for e in errors
+            ],
+        )
+    )
+    add(
+        """## 20. 文件契约与恢复边界
 
 | 产物 | 输入来源/写入时刻 | 下游消费者 |
 | --- | --- | --- |
@@ -458,8 +1011,10 @@ Cycles CPU、8 samples、降噪、16 threads，保留模型材质，每房间增
 
 继续生成时复制 Stage 2 到独立 final，重新基准化绝对资产路径和 glTF 相对 URI；不能在源 checkpoint 内直接覆盖。合并布局中的房间中心偏移加到对象位姿，避免所有房间家具重叠在局部原点。新视频渲染不修改源 blend。
 
-清理旧 outputs 后仍保留当前 nav_natural_demo 与测试依赖的 nav_blueprints、nav_stage1/sample_02、nav_stage2/sample_02。本报告不依赖已删除的旧餐厅原始输出；原有旧报告可作为历史记录，但不再用无法重查的数据推导当前实测结论。''')
-    add('''## 21. 可直接使用的运行命令
+清理旧 outputs 后仍保留当前 nav_natural_demo 与测试依赖的 nav_blueprints、nav_stage1/sample_02、nav_stage2/sample_02。本报告不依赖已删除的旧餐厅原始输出；原有旧报告可作为历史记录，但不再用无法重查的数据推导当前实测结论。"""
+    )
+    add(
+        """## 21. 可直接使用的运行命令
 
 ```bash
 cd /home/lifan/diffusion-mnist-main/scenesmith
@@ -496,8 +1051,10 @@ cd /home/lifan/diffusion-mnist-main/scenesmith
 
 机器人参数覆盖不是重新规划全部场景的同义词。--stage2-dir 修改 safe_distance 会重建 keepout 多边形，但已生成家具不自动重新执行 Stage 2；后续硬检查可因新净空更严而拒绝。min_door_width 需检查已有门洞。相机高度未作为 pipeline CLI 的单独选项暴露，默认由自动渲染调用固定为本次参数；独立视频脚本可覆盖。
 
-多场景可用独立进程和不同 out-dir，但当前没有统一批处理调度、GPU隔离与所有共享端口/缓存并发验收；不能仅凭资产检索有4线程就称支持稳定多场景并行。''')
-    add('''## 22. 性能评估建议与本次可以确认的瓶颈
+多场景可用独立进程和不同 out-dir，但当前没有统一批处理调度、GPU隔离与所有共享端口/缓存并发验收；不能仅凭资产检索有4线程就称支持稳定多场景并行。"""
+    )
+    add(
+        """## 22. 性能评估建议与本次可以确认的瓶颈
 
 至少分别报告：① Prompt→最终 scene/GT；② 单独视频渲染；③ 总交付时间；④ 最终对象数、复合成员数、资产模板数；⑤ 路径通过率和最小净空；⑥ 模型调用计数与冷/热缓存状态。不能把后补视频播放时长当渲染耗时，也不能把加载模板平均秒数当整场生成速度。
 
@@ -515,22 +1072,65 @@ CPU 视频成本独立于资产生成成本：本脚本每帧Cycles低采样渲�
 - navigation_events.csv：工具调用、成功操作、物理阶段和异常事件，可按时间或房间排序。
 - navigation_composite_members.csv：stack、filled_container等成员展开。
 
-这些附件位于 docs/，只包含证据记录，不复制网格、纹理、权重、凭据或整个输出库。记录的原始日志行号可直接定位。Word 版以可检索文本呈现同一内容；Markdown 中的相对源码/日志链接适合仓库内阅读。''')
-    add(table(['原始日志','SHA256','日志行数'],[[link(ROOT/s['path']),s['sha256'],s['lines']] for s in sources]))
-    modules=['navigation/pipeline.py','navigation/planner.py','navigation/schema.py','navigation/stage1_runner.py','navigation/corridor_anchor.py','navigation/stage2_runner.py','navigation/stage2_constraints.py','navigation/stage35_constraints.py','navigation/verifier.py','agent_utils/asset_manager.py','agent_utils/sam3d_objects.py','floor_plan_agents/stateful_floor_plan_agent.py','furniture_agents/stateful_furniture_agent.py','wall_agents/stateful_wall_agent.py','ceiling_agents/stateful_ceiling_agent.py','manipuland_agents/stateful_manipuland_agent.py','agent_utils/physical_feasibility.py','agent_utils/house.py']
-    symbols=[]
+这些附件位于 docs/，只包含证据记录，不复制网格、纹理、权重、凭据或整个输出库。记录的原始日志行号可直接定位。Word 版以可检索文本呈现同一内容；Markdown 中的相对源码/日志链接适合仓库内阅读。"""
+    )
+    add(
+        table(
+            ["原始日志", "SHA256", "日志行数"],
+            [[link(ROOT / s["path"]), s["sha256"], s["lines"]] for s in sources],
+        )
+    )
+    modules = [
+        "navigation/pipeline.py",
+        "navigation/planner.py",
+        "navigation/schema.py",
+        "navigation/stage1_runner.py",
+        "navigation/corridor_anchor.py",
+        "navigation/stage2_runner.py",
+        "navigation/stage2_constraints.py",
+        "navigation/stage35_constraints.py",
+        "navigation/verifier.py",
+        "agent_utils/asset_manager.py",
+        "agent_utils/sam3d_objects.py",
+        "floor_plan_agents/stateful_floor_plan_agent.py",
+        "furniture_agents/stateful_furniture_agent.py",
+        "wall_agents/stateful_wall_agent.py",
+        "ceiling_agents/stateful_ceiling_agent.py",
+        "manipuland_agents/stateful_manipuland_agent.py",
+        "agent_utils/physical_feasibility.py",
+        "agent_utils/house.py",
+    ]
+    symbols = []
     for m in modules:
-        p=ROOT/'scenesmith'/m
-        tree=ast.parse(p.read_text())
+        p = ROOT / "scenesmith" / m
+        tree = ast.parse(p.read_text())
         for n in tree.body:
-            if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef)):
-                symbols.append([m,n.name,link(p,n.lineno)])
-            if isinstance(n,ast.ClassDef):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                symbols.append([m, n.name, link(p, n.lineno)])
+            if isinstance(n, ast.ClassDef):
                 for f in n.body:
-                    if isinstance(f,(ast.FunctionDef,ast.AsyncFunctionDef)) and (not f.name.startswith('_') or any(k in f.name for k in ['run','create','retrieve','place','export','setup','finalize'])):
-                        symbols.append([m,n.name+'.'+f.name,link(p,f.lineno)])
-    add('## 24. 当前源码函数索引（自动读取 AST，避免过期手写行号）\n\n'+table(['模块','函数/方法','当前源码位置'],symbols))
-    add('''## 25. 逐阶段输入、输出与触发模型的精确契约
+                    if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                        not f.name.startswith("_")
+                        or any(
+                            k in f.name
+                            for k in [
+                                "run",
+                                "create",
+                                "retrieve",
+                                "place",
+                                "export",
+                                "setup",
+                                "finalize",
+                            ]
+                        )
+                    ):
+                        symbols.append([m, n.name + "." + f.name, link(p, f.lineno)])
+    add(
+        "## 24. 当前源码函数索引（自动读取 AST，避免过期手写行号）\n\n"
+        + table(["模块", "函数/方法", "当前源码位置"], symbols)
+    )
+    add(
+        """## 25. 逐阶段输入、输出与触发模型的精确契约
 
 | 阶段 | 直接输入 | 持久化输出 | 触发模型/工具的时机 | 不由本阶段决定的事情 |
 | --- | --- | --- | --- | --- |
@@ -556,19 +1156,63 @@ Planner是工具调用调度者，Designer负责提出和执行设计操作，Cr
 ### 25.2 关系类型不能混用
 
 房间包含关系由rooms和room_id_map表达；门连通关系由room_a/room_b与实际开口表达；运动顺序由seg_id表达；地标语义关系由anchor_seg_id/relation表达；真实承重关系由placement_info.parent_surface_id反查support_object_id；复合成员由metadata展开；墙面安装由wall工具日志/几何表达；“沙发旁边的边几”“茶几面向沙发”等设计关系可能只存在Prompt/上下文与最终空间位置，不一定有永久的显式edge字段。报告只把有结构证据的关系标为确定性关系。
-''')
-    add('## 26. 本次 Stage 0 完整蓝图与实际布局 Prompt\n\n以下是持久化真实输入，便于把指令、语义段和最终世界路径逐项对照。\n\n```json\n'+json.dumps(read(RUN/'stage1/blueprint.json'),ensure_ascii=False,indent=2)+'\n```\n\n实际传给 Layout 的 Prompt：\n\n```text\n'+(RUN/'stage1/layout_attempt_1/layout_prompt.txt').read_text()+'\n```')
-    add('## 27. 本次建筑材质实值与保存后的房间提示词\n\n'+table(['room_id','墙面材质ID','地面材质ID'],[[rid,m.get('wall_material',{}).get('material_id'),m.get('floor_material',{}).get('material_id')] for rid,m in state['layout'].get('room_materials',{}).items()]))
-    for rid,room in state['rooms'].items():
-        add('### '+rid+' 最终 text_description\n\n此字段是保存后的房间提示文本，不等于全部会话消息；各Agent还会动态加入工具说明、图像、任务和当前状态。\n\n```text\n'+room.get('text_description','')+'\n```')
-    content='\n\n'.join(parts)+'\n'
-    target=DOCS/'scenesmith_pipeline_documentation.md'
+"""
+    )
+    add(
+        "## 26. 本次 Stage 0 完整蓝图与实际布局 Prompt\n\n以下是持久化真实输入，便于把指令、语义段和最终世界路径逐项对照。\n\n```json\n"
+        + json.dumps(read(RUN / "stage1/blueprint.json"), ensure_ascii=False, indent=2)
+        + "\n```\n\n实际传给 Layout 的 Prompt：\n\n```text\n"
+        + (RUN / "stage1/layout_attempt_1/layout_prompt.txt").read_text()
+        + "\n```"
+    )
+    add(
+        "## 27. 本次建筑材质实值与保存后的房间提示词\n\n"
+        + table(
+            ["room_id", "墙面材质ID", "地面材质ID"],
+            [
+                [
+                    rid,
+                    m.get("wall_material", {}).get("material_id"),
+                    m.get("floor_material", {}).get("material_id"),
+                ]
+                for rid, m in state["layout"].get("room_materials", {}).items()
+            ],
+        )
+    )
+    for rid, room in state["rooms"].items():
+        add(
+            "### "
+            + rid
+            + " 最终 text_description\n\n此字段是保存后的房间提示文本，不等于全部会话消息；各Agent还会动态加入工具说明、图像、任务和当前状态。\n\n```text\n"
+            + room.get("text_description", "")
+            + "\n```"
+        )
+    content = "\n\n".join(parts) + "\n"
+    target = DOCS / "scenesmith_pipeline_documentation.md"
     target.write_text(content)
     # Keep the older root copy in sync only when it actually exists.
-    root_copy=ROOT/'scenesmith_pipeline_documentation.md'
-    if root_copy.is_file():root_copy.write_text(content)
-    make_docx(content,DOCS/'scenesmith_pipeline_documentation.docx')
-    print(json.dumps({'markdown':str(target),'characters':len(content),'lines':len(content.splitlines()),'final_objects':len(objects),'asset_load_records':len(acquisitions),'placement_events':len(placements),'events':len(events),'composite_members':len(members),'recorded_stage_seconds':total},ensure_ascii=False,indent=2))
+    root_copy = ROOT / "scenesmith_pipeline_documentation.md"
+    if root_copy.is_file():
+        root_copy.write_text(content)
+    make_docx(content, DOCS / "scenesmith_pipeline_documentation.docx")
+    print(
+        json.dumps(
+            {
+                "markdown": str(target),
+                "characters": len(content),
+                "lines": len(content.splitlines()),
+                "final_objects": len(objects),
+                "asset_load_records": len(acquisitions),
+                "placement_events": len(placements),
+                "events": len(events),
+                "composite_members": len(members),
+                "recorded_stage_seconds": total,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
 
 
-if __name__=='__main__':main()
+if __name__ == "__main__":
+    main()

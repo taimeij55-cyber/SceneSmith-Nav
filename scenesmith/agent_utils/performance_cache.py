@@ -13,6 +13,7 @@ import logging
 import os
 import threading
 import xml.etree.ElementTree as ET
+
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -65,8 +66,12 @@ def scene_fingerprint(scene):
     for path in sorted(paths):
         stat = path.stat()
         files.append((str(path), stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
-    payload = (str(Path(scene.scene_dir).resolve()),
-               getattr(scene, "room_id", None), state, files)
+    payload = (
+        str(Path(scene.scene_dir).resolve()),
+        getattr(scene, "room_id", None),
+        state,
+        files,
+    )
     return hashlib.sha256(
         json.dumps(payload, sort_keys=True, allow_nan=False).encode()
     ).hexdigest()
@@ -88,9 +93,15 @@ def cache_collision_results(function):
         fingerprint = scene_fingerprint(scene)
         if fingerprint is None:
             return function(*args, **kwargs)
-        key = (os.getpid(), fingerprint, tuple(
-            (name, value) for name, value in bound.arguments.items() if name != "scene"
-        ))
+        key = (
+            os.getpid(),
+            fingerprint,
+            tuple(
+                (name, value)
+                for name, value in bound.arguments.items()
+                if name != "scene"
+            ),
+        )
         with lock:
             if saved.get("key") == key:
                 logger.info("Reusing collision results for unchanged scene")
@@ -114,8 +125,11 @@ def collision_query(scene, include_objects, build):
     fingerprint = scene_fingerprint(scene)
     if fingerprint is None:
         return build()
-    key = (os.getpid(), fingerprint,
-           None if include_objects is None else tuple(map(str, include_objects)))
+    key = (
+        os.getpid(),
+        fingerprint,
+        None if include_objects is None else tuple(map(str, include_objects)),
+    )
     with _graph_lock:
         if _graph_cache.get("key") != key:
             _graph_cache.clear()

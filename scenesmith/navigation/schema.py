@@ -1,6 +1,7 @@
 """Stage 0 contracts: an LLM plan and its robot-specific navigation blueprint."""
 
 import math
+
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator

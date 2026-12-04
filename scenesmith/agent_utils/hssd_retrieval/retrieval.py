@@ -70,9 +70,16 @@ class HssdRetriever:
         # Filter before top-K: unavailable files must not displace local matches.
         data = self.preprocessed_data
         data.metadata_by_wordnet = {
-            key: [item for item in items if (
-                config.data_path / "objects" / item.mesh_id[0] / f"{item.mesh_id}.glb"
-            ).is_file()]
+            key: [
+                item
+                for item in items
+                if (
+                    config.data_path
+                    / "objects"
+                    / item.mesh_id[0]
+                    / f"{item.mesh_id}.glb"
+                ).is_file()
+            ]
             for key, items in data.metadata_by_wordnet.items()
         }
         data.__post_init__()

@@ -7,10 +7,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from agents import Agent, ModelSettings, RunConfig, Runner, function_tool
+from agents import Agent, RunConfig, Runner, function_tool
 from hydra import compose, initialize_config_dir
 from openai import AsyncOpenAI, OpenAI
-from openai.types.shared import Reasoning
 from pydantic import BaseModel
 
 from scenesmith.agent_utils.image_generation import OpenAIImageGenerator
@@ -232,7 +231,9 @@ async def test_forced_tool_keeps_entire_run_nonthinking(provider, monkeypatch, c
         return value * 2
 
     from types import SimpleNamespace
+
     from omegaconf import OmegaConf
+
     from scenesmith.agent_utils.base_stateful_agent import BaseStatefulAgent
 
     stub = SimpleNamespace(
@@ -270,25 +271,48 @@ async def test_forced_tool_keeps_entire_run_nonthinking(provider, monkeypatch, c
 
 def test_saved_ark_model_overrides_config_model(provider, monkeypatch, tmp_path):
     from scenesmith.utils import local_credentials
-    saved = tmp_path / 'ark.json'
-    saved.write_text(json.dumps({'api_key': 'test-key',
-        'base_url': 'https://ark.cn-beijing.volces.com/api/v3',
-        'model': 'deepseek-v4-1-flash-261017'}))
-    monkeypatch.setattr(local_credentials, 'CREDENTIAL_FILE', saved)
-    monkeypatch.delenv('DEEPSEEK_MODEL', raising=False)
+
+    saved = tmp_path / "ark.json"
+    saved.write_text(
+        json.dumps(
+            {
+                "api_key": "test-key",
+                "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+                "model": "deepseek-v4-1-flash-261017",
+            }
+        )
+    )
+    monkeypatch.setattr(local_credentials, "CREDENTIAL_FILE", saved)
+    monkeypatch.delenv("DEEPSEEK_MODEL", raising=False)
     requests = []
+
     def handle(request):
         requests.append(request)
-        return httpx.Response(200, json=response_payload([message('ok')]))
-    monkeypatch.setattr('scenesmith.agent_utils.vlm_service.OpenAI',
-        lambda **kwargs: OpenAI(**kwargs, http_client=httpx.Client(transport=httpx.MockTransport(handle))))
+        return httpx.Response(200, json=response_payload([message("ok")]))
+
+    monkeypatch.setattr(
+        "scenesmith.agent_utils.vlm_service.OpenAI",
+        lambda **kwargs: OpenAI(
+            **kwargs, http_client=httpx.Client(transport=httpx.MockTransport(handle))
+        ),
+    )
     service = VLMService()
     try:
-        assert service.create_completion('deepseek-flash', [{'role': 'user', 'content': 'hello'}], 'low', 'low') == 'ok'
-        assert requests[0].url.path == '/api/v3/responses'
-        assert json.loads(requests[0].content)['model'] == 'deepseek-v4-1-flash-261017'
-        monkeypatch.setattr(llm_provider, 'OpenAIResponsesModel', lambda **kwargs: kwargs)
-        monkeypatch.setattr(llm_provider, 'AsyncOpenAI', lambda **kwargs: kwargs)
-        assert llm_provider.agent_model('deepseek-flash')['model'] == 'deepseek-v4-1-flash-261017'
+        assert (
+            service.create_completion(
+                "deepseek-flash", [{"role": "user", "content": "hello"}], "low", "low"
+            )
+            == "ok"
+        )
+        assert requests[0].url.path == "/api/v3/responses"
+        assert json.loads(requests[0].content)["model"] == "deepseek-v4-1-flash-261017"
+        monkeypatch.setattr(
+            llm_provider, "OpenAIResponsesModel", lambda **kwargs: kwargs
+        )
+        monkeypatch.setattr(llm_provider, "AsyncOpenAI", lambda **kwargs: kwargs)
+        assert (
+            llm_provider.agent_model("deepseek-flash")["model"]
+            == "deepseek-v4-1-flash-261017"
+        )
     finally:
         service.client.close()

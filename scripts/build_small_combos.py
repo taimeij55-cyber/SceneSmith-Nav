@@ -5,15 +5,17 @@ These prototypes require visual review before use in the navigation pipeline.
 """
 
 import argparse
-from copy import deepcopy
+import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import shutil
-import hashlib
+
+from copy import deepcopy
+from pathlib import Path
 
 import numpy as np
+
 from scipy.spatial.transform import Rotation
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -216,8 +218,10 @@ def prepared_object(library, query, token, long_size, out):
 
 def render_combo(out, port_base=8000, render_threads=16):
     import bpy
+
     from bpy_extras.object_utils import world_to_camera_view
     from mathutils import Vector
+
     from scenesmith.agent_utils.rendering import save_directive_as_blend
 
     blend = out / "combo.blend"
@@ -326,6 +330,7 @@ def main():
     # This prototype must not download shards or call model APIs.
     os.environ["HF_HUB_OFFLINE"] = "1"
     import bpy  # Native initialization order: bpy before Drake.
+
     from scenesmith.agent_utils.house import HouseScene
     from scenesmith.agent_utils.room import RoomScene
     from scenesmith.agent_utils.sam3d_objects import Sam3DObjects

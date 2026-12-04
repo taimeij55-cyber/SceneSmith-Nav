@@ -27,9 +27,9 @@ from agents import (
     SQLiteSession,
     function_tool,
 )
-from agents.memory.session import Session
 from agents.agent_output import AgentOutputSchema, AgentOutputSchemaBase
 from agents.exceptions import ModelBehaviorError
+from agents.memory.session import Session
 from omegaconf import DictConfig
 from openai import Timeout
 from openai.types.shared import Reasoning

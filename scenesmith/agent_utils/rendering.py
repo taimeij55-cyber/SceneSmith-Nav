@@ -5,8 +5,8 @@ import logging
 import os
 import sys
 import tempfile
-import time
 import threading
+import time
 
 from collections import defaultdict
 from contextlib import contextmanager
@@ -72,6 +72,7 @@ atexit.register(_cleanup_export_server)
 
 def cleanup_exports_after(function):
     """Also clean up in process-pool workers, which may not execute atexit."""
+
     @functools.wraps(function)
     def wrapped(*args, **kwargs):
         try:
@@ -79,6 +80,7 @@ def cleanup_exports_after(function):
         finally:
             with _export_server_lock:
                 _cleanup_export_server()
+
     return wrapped
 
 
@@ -1500,7 +1502,6 @@ def save_scene_as_blend(
         return output_path
 
 
-
 def save_directive_as_blend(
     directive_path: Path,
     output_path: Path,
@@ -1614,4 +1615,3 @@ def save_directive_as_blend(
                 continue
 
             raise RuntimeError(f"Blend file was not created at {output_path}")
-

@@ -5,7 +5,6 @@ import pytest
 from outdoor.assets import PolyHaven, safe_path
 from outdoor.planning import Plan, validate_plan
 
-
 SETTINGS = {
     "assets": {
         "max_unique_models": 3,

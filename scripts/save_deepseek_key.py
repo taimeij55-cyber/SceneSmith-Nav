@@ -30,7 +30,9 @@ def main(argv=None):
     )
     load_deepseek_credentials()
     base_url = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-    path = save_deepseek_credentials(key, base_url, model=os.environ.get("DEEPSEEK_MODEL"))
+    path = save_deepseek_credentials(
+        key, base_url, model=os.environ.get("DEEPSEEK_MODEL")
+    )
     print(f"Saved credentials to {path} (owner-only permissions).")
     print("Future DeepSeek runs load this file automatically. The key is not printed.")
 

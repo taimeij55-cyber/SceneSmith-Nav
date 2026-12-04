@@ -12,12 +12,19 @@ def locked_state():
     obj = {
         "transform": {
             "translation": [0.1566293079854747, 1.3998772099994494, 0.8018970380206015],
-            "rotation_wxyz": [0.7071067700592728, -0.0001254445796269724,
-                              -0.0006430717112604112, -0.7071064887686822],
+            "rotation_wxyz": [
+                0.7071067700592728,
+                -0.0001254445796269724,
+                -0.0006430717112604112,
+                -0.7071064887686822,
+            ],
         },
-        "bbox_min": [-0.1, -0.1, 0], "bbox_max": [0.1, 0.1, 0.02],
-        "scale_factor": 1.0, "geometry_path": "magazine.gltf",
-        "sdf_path": "magazine.sdf", "immutable": True,
+        "bbox_min": [-0.1, -0.1, 0],
+        "bbox_max": [0.1, 0.1, 0.02],
+        "scale_factor": 1.0,
+        "geometry_path": "magazine.gltf",
+        "sdf_path": "magazine.sdf",
+        "immutable": True,
         "metadata": {"combo_locked": True},
     }
     context = FinalNavigationConstraints.__new__(FinalNavigationConstraints)
@@ -36,7 +43,9 @@ def test_locked_quaternion_round_trip_and_sign():
     context.check_restore(state)
 
 
-@pytest.mark.parametrize("edit", ["position", "rotation", "scale", "metadata", "remove"])
+@pytest.mark.parametrize(
+    "edit", ["position", "rotation", "scale", "metadata", "remove"]
+)
 def test_locked_real_edits_rejected(edit):
     context, state = locked_state()
     obj = state["objects"]["magazine"]

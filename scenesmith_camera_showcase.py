@@ -14,7 +14,7 @@ Run:
 Set RENDER_PREVIEW_ONLY = True to render three preview PNGs per scene.
 """
 
-#运行指令  blender --background --python scenesmith_camera_showcase.py
+# 运行指令  blender --background --python scenesmith_camera_showcase.py
 # ========================= CONFIGURATION =========================
 
 SCENE_BLEND_FILES = [
@@ -50,15 +50,17 @@ import argparse
 import math
 import subprocess
 import sys
+
 from pathlib import Path
 
 import bpy
+
 from mathutils import Vector
 
 
 def parse_child_args():
     """Arguments used internally by each child Blender process."""
-    raw = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    raw = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--render-current", action="store_true")
     parser.add_argument("--output", required=True)
@@ -87,7 +89,11 @@ def get_bounds(objects):
 
 def object_center(obj):
     points = object_world_bounds(obj)
-    return sum(points, Vector()) / len(points) if points else obj.matrix_world.translation.copy()
+    return (
+        sum(points, Vector()) / len(points)
+        if points
+        else obj.matrix_world.translation.copy()
+    )
 
 
 def set_camera_pose(camera, frame, location, target):
@@ -121,17 +127,22 @@ def create_camera_animation(focus_name):
     zmax, zmin = vmax.z, vmin.z
 
     candidates = [
-        obj for obj in bpy.data.objects
+        obj
+        for obj in bpy.data.objects
         if obj.type == "MESH" and focus_name.lower() in obj.name.lower()
     ]
-    focus_obj = max(candidates, key=lambda obj: obj.dimensions.length) if candidates else None
+    focus_obj = (
+        max(candidates, key=lambda obj: obj.dimensions.length) if candidates else None
+    )
 
     if focus_obj:
         focus = object_center(focus_obj)
         print(f"[SceneSmith] Detail focus object: {focus_obj.name}")
     else:
         focus = Vector((center.x, center.y, zmin + max(0.85, min(1.4, size.z * 0.5))))
-        print(f"[SceneSmith] No object matching '{focus_name}'; using scene center for close-up.")
+        print(
+            f"[SceneSmith] No object matching '{focus_name}'; using scene center for close-up."
+        )
 
     old_camera = bpy.data.objects.get("SceneSmith_Showcase_Camera")
     if old_camera and old_camera.type == "CAMERA":
@@ -160,7 +171,9 @@ def create_camera_animation(focus_name):
     # Shot 1: elevated 360-degree orbit.
     for frame in range(1, 145):
         angle = math.radians(30) + 2.0 * math.pi * (frame - 1) / 143.0
-        position = center + Vector((orbit_radius * math.cos(angle), orbit_radius * math.sin(angle), 0))
+        position = center + Vector(
+            (orbit_radius * math.cos(angle), orbit_radius * math.sin(angle), 0)
+        )
         position.z = orbit_z
         set_camera_pose(camera, frame, position, center_target)
         if frame == 144:
@@ -172,14 +185,17 @@ def create_camera_animation(focus_name):
     for frame in range(145, 193):
         t = smoothstep((frame - 144) / 48.0)
         set_camera_pose(
-            camera, frame,
+            camera,
+            frame,
             lerp(last_orbit_position, overhead_position, t),
             lerp(center_target, overhead_target, t),
         )
 
     # Shot 3: move toward the selected object / scene detail.
     focus_height = max(zmin + 0.5, focus.z)
-    close_start = Vector((focus.x + xy_size * 0.34, focus.y - xy_size * 0.27, focus_height + 1.3))
+    close_start = Vector(
+        (focus.x + xy_size * 0.34, focus.y - xy_size * 0.27, focus_height + 1.3)
+    )
     close_end = close_start + Vector((-xy_size * 0.07, xy_size * 0.08, 0.05))
     for frame in range(193, 289):
         if frame <= 240:
@@ -270,7 +286,9 @@ def run_batch():
 
     blend_paths = [Path(path).expanduser() for path in SCENE_BLEND_FILES]
     if not blend_paths:
-        print("[SceneSmith] SCENE_BLEND_FILES is empty. Add one or more .blend paths in the configuration section.")
+        print(
+            "[SceneSmith] SCENE_BLEND_FILES is empty. Add one or more .blend paths in the configuration section."
+        )
         return
 
     used_names = set()
@@ -317,11 +335,16 @@ def run_batch():
             str(script_path),
             "--",
             "--render-current",
-            "--output", str(output_path.resolve()),
-            "--focus", str(focus_name),
-            "--width", str(VIDEO_WIDTH),
-            "--height", str(VIDEO_HEIGHT),
-            "--fps", str(VIDEO_FPS),
+            "--output",
+            str(output_path.resolve()),
+            "--focus",
+            str(focus_name),
+            "--width",
+            str(VIDEO_WIDTH),
+            "--height",
+            str(VIDEO_HEIGHT),
+            "--fps",
+            str(VIDEO_FPS),
         ]
         if RENDER_PREVIEW_ONLY:
             command.append("--preview")
@@ -331,11 +354,15 @@ def run_batch():
             successes.append(str(output_path))
             print(f"[SceneSmith] FINISHED: {output_path}")
         else:
-            failures.append((str(blend_path), f"Blender exited with code {result.returncode}"))
+            failures.append(
+                (str(blend_path), f"Blender exited with code {result.returncode}")
+            )
             print(f"[SceneSmith] FAILED: {blend_path} (exit code {result.returncode})")
 
     print("\n" + "=" * 72)
-    print(f"[SceneSmith] Batch finished: {len(successes)} succeeded, {len(failures)} failed.")
+    print(
+        f"[SceneSmith] Batch finished: {len(successes)} succeeded, {len(failures)} failed."
+    )
     for item in successes:
         print(f"  OK: {item}")
     for source, reason in failures:
@@ -343,7 +370,7 @@ def run_batch():
 
 
 def main():
-    raw_args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    raw_args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     if "--render-current" in raw_args:
         args = parse_child_args()
         render_current_blend(args)

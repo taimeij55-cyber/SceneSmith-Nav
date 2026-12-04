@@ -2,6 +2,7 @@
 
 import json
 import sys
+
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -25,9 +26,23 @@ def test_stage4_batch_isolates_prompts_and_disables_bundles(tmp_path, monkeypatc
 
     monkeypatch.setattr(pipeline.subprocess, "run", run)
     out = tmp_path / "batch"
-    monkeypatch.setattr(sys, "argv", ["pipeline", "--prompts-file", str(source),
-                                    "--out-dir", str(out), "--stop-after-stage", "4",
-                                    "--robot-height", "0.6", "--safe-distance", "0.5"])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pipeline",
+            "--prompts-file",
+            str(source),
+            "--out-dir",
+            str(out),
+            "--stop-after-stage",
+            "4",
+            "--robot-height",
+            "0.6",
+            "--safe-distance",
+            "0.5",
+        ],
+    )
     pipeline.main()
     assert len(commands) == 5
     for command, record in zip(commands, prompts):
@@ -45,25 +60,50 @@ def test_stage4_batch_isolates_prompts_and_disables_bundles(tmp_path, monkeypatc
 
 def test_batch_records_failure_and_continues_other_prompts(tmp_path, monkeypatch):
     source = tmp_path / "prompts.json"
-    source.write_text(json.dumps([{"id": "a", "prompt": "直走"}, {"id": "b", "prompt": "右转"}]))
+    source.write_text(
+        json.dumps([{"id": "a", "prompt": "直走"}, {"id": "b", "prompt": "右转"}])
+    )
     codes = iter([1, 0])
-    monkeypatch.setattr(pipeline.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=next(codes)))
+    monkeypatch.setattr(
+        pipeline.subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(returncode=next(codes)),
+    )
     out = tmp_path / "batch"
-    monkeypatch.setattr(sys, "argv", ["pipeline", "--prompts-file", str(source),
-                                    "--out-dir", str(out), "--stop-after-stage", "4"])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pipeline",
+            "--prompts-file",
+            str(source),
+            "--out-dir",
+            str(out),
+            "--stop-after-stage",
+            "4",
+        ],
+    )
     with pytest.raises(SystemExit, match="1"):
         pipeline.main()
-    assert [r["returncode"] for r in json.loads((out / "batch_summary.json").read_text())] == [1, 0]
+    assert [
+        r["returncode"] for r in json.loads((out / "batch_summary.json").read_text())
+    ] == [1, 0]
 
 
 @pytest.mark.parametrize("resume_stage4", [False, True])
-def test_cli_routes_stage4_generation_and_stage5_resume(tmp_path, monkeypatch, resume_stage4):
+def test_cli_routes_stage4_generation_and_stage5_resume(
+    tmp_path, monkeypatch, resume_stage4
+):
     from scenesmith.navigation import planner, stage1_runner, stage2_runner
     from scenesmith.utils import local_credentials
 
     monkeypatch.setattr(local_credentials, "load_deepseek_credentials", lambda: None)
     calls = []
-    monkeypatch.setattr(planner.NavigationPlanner, "plan", lambda self, prompt: calls.append("plan") or object())
+    monkeypatch.setattr(
+        planner.NavigationPlanner,
+        "plan",
+        lambda self, prompt: calls.append("plan") or object(),
+    )
     monkeypatch.setattr(stage1_runner, "run", lambda *a, **k: calls.append("stage1"))
 
     def stage2(stage1, out, **kwargs):
@@ -72,13 +112,28 @@ def test_cli_routes_stage4_generation_and_stage5_resume(tmp_path, monkeypatch, r
 
     monkeypatch.setattr(stage2_runner, "run", stage2)
     continued = []
-    monkeypatch.setattr(pipeline, "continue_stage35", lambda *a, **k: continued.append((a, k)))
+    monkeypatch.setattr(
+        pipeline, "continue_stage35", lambda *a, **k: continued.append((a, k))
+    )
     out = tmp_path / "out"
     source = tmp_path / "baseline" / "stage4"
-    args = (["--stage4-dir", str(source), "--skip-video", "--stage5-engine", "combo",
-             "--furniture-prompts", str(tmp_path / "furniture.json"), "--stage5-jobs", "3",
-             "--stage5-asset-workers", "2"] if resume_stage4 else
-            ["--prompt", "直走到盆栽前停下", "--stop-after-stage", "4"])
+    args = (
+        [
+            "--stage4-dir",
+            str(source),
+            "--skip-video",
+            "--stage5-engine",
+            "combo",
+            "--furniture-prompts",
+            str(tmp_path / "furniture.json"),
+            "--stage5-jobs",
+            "3",
+            "--stage5-asset-workers",
+            "2",
+        ]
+        if resume_stage4
+        else ["--prompt", "直走到盆栽前停下", "--stop-after-stage", "4"]
+    )
     monkeypatch.setattr(sys, "argv", ["pipeline", *args, "--out-dir", str(out)])
     pipeline.main()
     assert calls == ([] if resume_stage4 else ["plan", "stage1", "stage2"])
@@ -95,8 +150,19 @@ def test_cli_routes_stage4_generation_and_stage5_resume(tmp_path, monkeypatch, r
 
 
 def test_stage4_resume_rejects_stage4_stop(tmp_path, monkeypatch):
-    monkeypatch.setattr(sys, "argv", ["pipeline", "--stage4-dir", str(tmp_path),
-                                    "--out-dir", str(tmp_path / "out"), "--stop-after-stage", "4"])
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "pipeline",
+            "--stage4-dir",
+            str(tmp_path),
+            "--out-dir",
+            str(tmp_path / "out"),
+            "--stop-after-stage",
+            "4",
+        ],
+    )
     with pytest.raises(SystemExit, match="2"):
         pipeline.main()
 
@@ -122,9 +188,15 @@ def test_parallel_room_commands_route_results_back_to_parent(
 
     monkeypatch.setattr(pipeline.subprocess, "run", capture_worker)
     pipeline._run_stage35_parallel_rooms(
-        source, stage_out, ["living_room", "dining_room"],
-        start_stage=start, stop_after_stage=stop, stage5_engine="native",
-        furniture_prompts=None, stage5_jobs=2, stage5_asset_workers=4,
+        source,
+        stage_out,
+        ["living_room", "dining_room"],
+        start_stage=start,
+        stop_after_stage=stop,
+        stage5_engine="native",
+        furniture_prompts=None,
+        stage5_jobs=2,
+        stage5_asset_workers=4,
         parallel_rooms=2,
     )
 
@@ -153,7 +225,7 @@ def test_parallel_room_commands_route_results_back_to_parent(
     assert not (stage_out / stage_out.name).exists()
 
 
-@pytest.mark.parametrize('stage5_engine', ['native', 'combo'])
+@pytest.mark.parametrize("stage5_engine", ["native", "combo"])
 def test_stage4_stop_uses_same_navigation_frontend_as_full_pipeline(
     tmp_path, monkeypatch, stage5_engine
 ):
@@ -161,44 +233,56 @@ def test_stage4_stop_uses_same_navigation_frontend_as_full_pipeline(
     from scenesmith.navigation import planner, stage1_runner, stage2_runner
     from scenesmith.utils import local_credentials
 
-    monkeypatch.setattr(local_credentials, 'load_deepseek_credentials', lambda: None)
+    monkeypatch.setattr(local_credentials, "load_deepseek_credentials", lambda: None)
     blueprint = object()
     calls = []
     continuations = []
 
     def plan(self, prompt):
-        calls.append(('stage0', prompt))
+        calls.append(("stage0", prompt))
         return blueprint
 
     def layout(bp, out):
         assert bp is blueprint
-        calls.append(('stage1', out))
+        calls.append(("stage1", out))
 
     def furniture(source, out, **kwargs):
-        calls.append(('stage2', source, out, kwargs))
+        calls.append(("stage2", source, out, kwargs))
 
-    monkeypatch.setattr(planner.NavigationPlanner, 'plan', plan)
-    monkeypatch.setattr(stage1_runner, 'run', layout)
-    monkeypatch.setattr(stage2_runner, 'run', furniture)
-    monkeypatch.setattr(pipeline, 'continue_stage35',
-                        lambda *args, **kwargs: continuations.append((args, kwargs)))
-    out = tmp_path / 'scene'
-    common = ['pipeline', '--prompt', '从卧室穿过门进入书房，在书桌前停下',
-              '--out-dir', str(out), '--no-bundle-cache', '--kit-seed', '7',
-              '--stage5-engine', stage5_engine]
-    if stage5_engine == 'combo':
-        common += ['--furniture-prompts', str(tmp_path / 'prompts.json')]
+    monkeypatch.setattr(planner.NavigationPlanner, "plan", plan)
+    monkeypatch.setattr(stage1_runner, "run", layout)
+    monkeypatch.setattr(stage2_runner, "run", furniture)
+    monkeypatch.setattr(
+        pipeline,
+        "continue_stage35",
+        lambda *args, **kwargs: continuations.append((args, kwargs)),
+    )
+    out = tmp_path / "scene"
+    common = [
+        "pipeline",
+        "--prompt",
+        "从卧室穿过门进入书房，在书桌前停下",
+        "--out-dir",
+        str(out),
+        "--no-bundle-cache",
+        "--kit-seed",
+        "7",
+        "--stage5-engine",
+        stage5_engine,
+    ]
+    if stage5_engine == "combo":
+        common += ["--furniture-prompts", str(tmp_path / "prompts.json")]
     for stop in (4, 5):
-        monkeypatch.setattr(sys, 'argv', common + ['--stop-after-stage', str(stop)])
+        monkeypatch.setattr(sys, "argv", common + ["--stop-after-stage", str(stop)])
         pipeline.main()
     assert calls[:3] == calls[3:]
     assert calls[2][-1] == dict(kit_library=None, kit_seed=7)
     for (source, target), options in continuations:
-        assert source == out / 'stage2'
-        assert options['start_stage'] == 3
-    assert continuations[0][0][1] == out / 'stage4'
-    assert continuations[1][0][1] == out / 'final'
-    assert [entry[1]['stop_after_stage'] for entry in continuations] == [4, 5]
+        assert source == out / "stage2"
+        assert options["start_stage"] == 3
+    assert continuations[0][0][1] == out / "stage4"
+    assert continuations[1][0][1] == out / "final"
+    assert [entry[1]["stop_after_stage"] for entry in continuations] == [4, 5]
 
 
 def test_obstacle_level_forwarded_in_single_and_batch_stage4(tmp_path, monkeypatch):
@@ -214,7 +298,9 @@ def test_obstacle_level_forwarded_in_single_and_batch_stage4(tmp_path, monkeypat
         real_init(self, *args, **kwargs)
 
     monkeypatch.setattr(planner.NavigationPlanner, "__init__", spy_init)
-    monkeypatch.setattr(planner.NavigationPlanner, "plan", lambda self, prompt: object())
+    monkeypatch.setattr(
+        planner.NavigationPlanner, "plan", lambda self, prompt: object()
+    )
     monkeypatch.setattr(stage1_runner, "run", lambda *a, **k: None)
     monkeypatch.setattr(stage2_runner, "run", lambda *a, **k: None)
     monkeypatch.setattr(pipeline, "continue_stage35", lambda *a, **k: None)
@@ -279,7 +365,9 @@ def test_obstacle_level_forwarded_in_single_and_batch_stage4(tmp_path, monkeypat
     "level_args",
     [["none", "low", "high"], ["none,low,high"]],
 )
-def test_single_prompt_multi_obstacle_levels_spawns_batch(tmp_path, monkeypatch, level_args):
+def test_single_prompt_multi_obstacle_levels_spawns_batch(
+    tmp_path, monkeypatch, level_args
+):
     commands = []
 
     def fake_run(command, **kwargs):
@@ -321,12 +409,16 @@ def test_parallel_rooms_forwarded_in_single_and_batch(tmp_path, monkeypatch):
     from scenesmith.utils import local_credentials
 
     monkeypatch.setattr(local_credentials, "load_deepseek_credentials", lambda: None)
-    monkeypatch.setattr(planner.NavigationPlanner, "plan", lambda self, prompt: object())
+    monkeypatch.setattr(
+        planner.NavigationPlanner, "plan", lambda self, prompt: object()
+    )
     monkeypatch.setattr(stage1_runner, "run", lambda *a, **k: None)
     stage2_calls = []
     stage35_calls = []
     monkeypatch.setattr(stage2_runner, "run", lambda *a, **k: stage2_calls.append(k))
-    monkeypatch.setattr(pipeline, "continue_stage35", lambda *a, **k: stage35_calls.append(k))
+    monkeypatch.setattr(
+        pipeline, "continue_stage35", lambda *a, **k: stage35_calls.append(k)
+    )
 
     out = tmp_path / "single"
     monkeypatch.setattr(
@@ -373,9 +465,7 @@ def test_parallel_rooms_forwarded_in_single_and_batch(tmp_path, monkeypatch):
         ],
     )
     pipeline.main()
-    assert all(
-        cmd[cmd.index("--parallel-rooms") + 1] == "2" for cmd in commands
-    )
+    assert all(cmd[cmd.index("--parallel-rooms") + 1] == "2" for cmd in commands)
 
 
 def test_stage2_runner_parallel_rooms_merges_room_outputs(tmp_path, monkeypatch):
@@ -390,17 +480,44 @@ def test_stage2_runner_parallel_rooms_merges_room_outputs(tmp_path, monkeypatch)
     attempt_dir = stage1_dir / "layout_attempt_1"
     attempt_dir.mkdir(parents=True)
     plan = AnchoredNavPlan.model_validate_json(
-        (Path(__file__).resolve().parents[1] / "outputs/nav_stage1/sample_02/anchored_plan.json").read_text()
+        (
+            Path(__file__).resolve().parents[1]
+            / "outputs/nav_stage1/sample_02/anchored_plan.json"
+        ).read_text()
     )
     (stage1_dir / "anchored_plan.json").write_text(plan.model_dump_json())
     layout_data = {
         "rooms": [
-            {"id": "hallway", "type": "hallway", "prompt": "entry", "width": 4.0, "depth": 4.0},
-            {"id": "living_room", "type": "living_room", "prompt": "living", "width": 5.0, "depth": 5.0},
+            {
+                "id": "hallway",
+                "type": "hallway",
+                "prompt": "entry",
+                "width": 4.0,
+                "depth": 4.0,
+            },
+            {
+                "id": "living_room",
+                "type": "living_room",
+                "prompt": "living",
+                "width": 5.0,
+                "depth": 5.0,
+            },
         ],
         "placed_rooms": [
-            {"room_id": "hallway", "position": [-4.0, -2.0], "width": 4.0, "depth": 4.0, "walls": []},
-            {"room_id": "living_room", "position": [0.0, -2.5], "width": 5.0, "depth": 5.0, "walls": []},
+            {
+                "room_id": "hallway",
+                "position": [-4.0, -2.0],
+                "width": 4.0,
+                "depth": 4.0,
+                "walls": [],
+            },
+            {
+                "room_id": "living_room",
+                "position": [0.0, -2.5],
+                "width": 5.0,
+                "depth": 5.0,
+                "walls": [],
+            },
         ],
         "room_geometries": {
             "hallway": {"wall_thickness": 0.1, "walls": []},
@@ -421,6 +538,7 @@ def test_stage2_runner_parallel_rooms_merges_room_outputs(tmp_path, monkeypatch)
             return self.data
 
     import scenesmith.agent_utils.house as house_mod
+
     monkeypatch.setattr(house_mod, "HouseLayout", FakeHouseLayout)
 
     launched = []
@@ -446,21 +564,35 @@ def test_stage2_runner_parallel_rooms_merges_room_outputs(tmp_path, monkeypatch)
             locked_object_ids=[f"{rid}_ottoman_0"],
         )
         (rdir / "stage2_manifest.json").write_text(manifest.model_dump_json())
-        (rdir / "scene_state.json").write_text(json.dumps({"room_id": rid, "objects": {}}))
+        (rdir / "scene_state.json").write_text(
+            json.dumps({"room_id": rid, "objects": {}})
+        )
         (rdir / "placed_objects.json").write_text(
             json.dumps(
                 [
                     {
                         "name": f"{rid}_ottoman",
                         "bbox": [[-0.2, -0.2, 0.0], [0.2, 0.2, 0.4]],
-                        "pose": [[1, 0, 0, 0.5], [0, 1, 0, 0.5], [0, 0, 1, 0.0], [0, 0, 0, 1]],
+                        "pose": [
+                            [1, 0, 0, 0.5],
+                            [0, 1, 0, 0.5],
+                            [0, 0, 1, 0.0],
+                            [0, 0, 0, 1],
+                        ],
                         "kind": "detour_obstacle",
                     }
                 ]
             )
         )
         (rdir / "room_summary.json").write_text(
-            json.dumps({"room_id": rid, "seconds": 1.5, "furniture_count": 1, "locked_count": 1})
+            json.dumps(
+                {
+                    "room_id": rid,
+                    "seconds": 1.5,
+                    "furniture_count": 1,
+                    "locked_count": 1,
+                }
+            )
         )
         return SimpleNamespace(returncode=0)
 

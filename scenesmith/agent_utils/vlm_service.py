@@ -1,5 +1,5 @@
-import os
 import logging
+import os
 
 from typing import Any
 
@@ -59,6 +59,7 @@ class VLMService:
         """
         if using_deepseek():
             from scenesmith.utils.local_credentials import load_deepseek_credentials
+
             load_deepseek_credentials()
             model = os.environ.get("DEEPSEEK_MODEL", model)
 

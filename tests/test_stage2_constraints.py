@@ -1,26 +1,27 @@
 """Offline Stage 2 geometry, transaction hooks and surface manifest contract."""
 
+import json
+
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-import json
 
 import numpy as np
 import pytest
-from shapely.geometry import Point, Polygon, LineString, box
-from shapely.ops import unary_union
+
+from shapely.geometry import LineString, Point, Polygon, box
 
 from scenesmith.navigation.corridor_anchor import AnchoredNavPlan, extract_layout_2d
 from scenesmith.navigation.stage2_constraints import (
     Stage2Constraints,
     Stage2NavManifest,
     bbox_projection,
+    build_stage2_nav_prompt_block,
+    is_blacklisted_asset,
     push_bbox_outward,
+    render_stage2_preview,
     violates_corridor_keepout,
     violates_landmark_proximity,
-    is_blacklisted_asset,
-    build_stage2_nav_prompt_block,
-    render_stage2_preview,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,7 +109,8 @@ def test_blacklist_phrase_normalization(name, expected):
 
 def context(tmp_path, surface=False):
     from pydrake.all import RigidTransform
-    from scenesmith.agent_utils.room import SceneObject, ObjectType, RoomScene, UniqueID
+
+    from scenesmith.agent_utils.room import ObjectType, RoomScene, SceneObject, UniqueID
 
     p = plan()
     # Keep a roomy fake room and one generic synthetic landmark.
@@ -225,7 +227,8 @@ def test_transactions_reject_moving_deleting_scaling_and_restore_of_locks(tmp_pa
 
 def test_scene_add_rejects_corridor_and_blacklist(tmp_path):
     from pydrake.all import RigidTransform
-    from scenesmith.agent_utils.room import SceneObject, ObjectType, UniqueID
+
+    from scenesmith.agent_utils.room import ObjectType, SceneObject, UniqueID
 
     ctx, scene, _, _ = context(tmp_path)
     obj = SceneObject(
@@ -243,18 +246,27 @@ def test_scene_add_rejects_corridor_and_blacklist(tmp_path):
     obj.transform = RigidTransform([2, 2, 0])
     obj.name = "test marker"
     assert violates_landmark_proximity(
-        obj, bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)), "actual", ctx.plan
+        obj,
+        bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)),
+        "actual",
+        ctx.plan,
     )
     with pytest.raises(ValueError, match="blacklist|proximity"):
         scene.add_object(obj)
     # Cross-room with same XY is allowed.
     assert not violates_landmark_proximity(
-        obj, bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)), "other_room", ctx.plan
+        obj,
+        bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)),
+        "other_room",
+        ctx.plan,
     )
     # >= 1.5m away from landmark (1, 2) in same room -> allowed.
     obj.transform = RigidTransform([-2, 2, 0])
     assert not violates_landmark_proximity(
-        obj, bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)), "actual", ctx.plan
+        obj,
+        bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj)),
+        "actual",
+        ctx.plan,
     )
     scene.add_object(obj)
     with pytest.raises(ValueError, match="blacklist|proximity"):
@@ -303,9 +315,9 @@ def test_local_to_world_conversion_and_preview(tmp_path):
 
 def test_native_background_retrieval_filter_and_default_behavior(tmp_path):
     from scenesmith.agent_utils.asset_manager import (
-        AssetManager,
         AssetGenerationRequest,
         AssetGenerationResult,
+        AssetManager,
     )
     from scenesmith.agent_utils.room import ObjectType
 
@@ -355,7 +367,8 @@ def test_shared_asset_rescale_checks_locked_sibling(tmp_path):
 
 def test_native_scene_without_navigation_keeps_original_behavior(tmp_path):
     from pydrake.all import RigidTransform
-    from scenesmith.agent_utils.room import RoomScene, SceneObject, ObjectType, UniqueID
+
+    from scenesmith.agent_utils.room import ObjectType, RoomScene, SceneObject, UniqueID
 
     scene = RoomScene(room_geometry=None, scene_dir=tmp_path)
     assert scene.nav_constraints is None
@@ -376,8 +389,10 @@ def test_native_scene_without_navigation_keeps_original_behavior(tmp_path):
 
 def test_snap_rejection_preserves_original_pose(monkeypatch, tmp_path):
     from pydrake.all import RigidTransform
-    from scenesmith.agent_utils.room import SceneObject, ObjectType, UniqueID
+
     import scenesmith.furniture_agents.tools.scene_tools as module
+
+    from scenesmith.agent_utils.room import ObjectType, SceneObject, UniqueID
 
     ctx, scene, _, _ = context(tmp_path)
     obj = SceneObject(
@@ -411,6 +426,7 @@ def test_snap_rejection_preserves_original_pose(monkeypatch, tmp_path):
 
 def test_generic_blocker_places_width_across_route(tmp_path):
     from copy import copy
+
     from scenesmith.navigation.corridor_anchor import BlockingZone
 
     ctx, scene, manager, _ = context(tmp_path)
@@ -498,11 +514,15 @@ def test_preplace_retries_landmark_with_excluded_uid_when_too_large(tmp_path):
     assert calls[1].exclude_uids == ["big_desk_uid"]
     assert calls[1].desired_dimensions[0][0] < 1.6
     assert len(manifest.placed_landmarks) == 1
-    assert scene.get_object(manifest.placed_landmarks[0].object_id).metadata["object_uid"] == "compact_desk_uid"
+    assert (
+        scene.get_object(manifest.placed_landmarks[0].object_id).metadata["object_uid"]
+        == "compact_desk_uid"
+    )
 
 
 def test_preplace_retries_blocker_with_clean_rollback_and_vlm_revision(tmp_path):
     from copy import copy
+
     from scenesmith.navigation.corridor_anchor import BlockingZone
 
     ctx, scene, manager, _ = context(tmp_path)
@@ -745,7 +765,9 @@ def test_tight_gap_landmark_desk_fits_when_plus_y_faces_south(tmp_path):
     # Reproduces scene_05_bedroom_study (study room North wall gap = 4.20 - 3.518 = 0.682m).
     ctx, _, manager, _ = context(tmp_path)
     ctx.room = box(3.85, 0.0, 7.35, 4.20)
-    ctx.plan.corridor_keepout_polys = [list(box(5.2, 0.968, 6.2, 3.518).exterior.coords)]
+    ctx.plan.corridor_keepout_polys = [
+        list(box(5.2, 0.968, 6.2, 3.518).exterior.coords)
+    ]
     lm = ctx.plan.landmark_anchors[0]
     lm.position_xy = (5.7, 3.818)
     lm.yaw_deg = 180.0
@@ -769,7 +791,9 @@ def test_tight_gap_landmark_desk_fits_when_plus_y_faces_south(tmp_path):
     manifest = ctx.preplace(manager)
     assert len(manifest.placed_landmarks) == 1
     placed = ctx.scene.get_object(manifest.placed_landmarks[0].object_id)
-    footprint = bbox_projection((placed.bbox_min, placed.bbox_max), ctx.world_pose(placed))
+    footprint = bbox_projection(
+        (placed.bbox_min, placed.bbox_max), ctx.world_pose(placed)
+    )
     assert ctx.room.buffer(1e-8).covers(footprint)
     assert footprint.bounds[2] - footprint.bounds[0] == pytest.approx(1.2)
     assert footprint.bounds[3] - footprint.bounds[1] == pytest.approx(0.6)
@@ -781,7 +805,9 @@ def test_push_bbox_outward_relaxes_margin_in_tight_corridor_wall_gap():
     bounds = ([-0.6, -0.33, 0.0], [0.6, 0.33, 0.75])
     corridor = list(box(5.2, 0.968, 6.2, 3.518).exterior.coords)
     room = box(3.85, 0.0, 7.35, 4.20)
-    result = push_bbox_outward(bounds, pose(x=5.7, y=3.838, yaw=180.0), [corridor], room, (0, 1))
+    result = push_bbox_outward(
+        bounds, pose(x=5.7, y=3.838, yaw=180.0), [corridor], room, (0, 1)
+    )
     footprint = bbox_projection(bounds, result)
     assert room.buffer(1e-8).covers(footprint)
     assert not Polygon(corridor).intersects(footprint)
@@ -816,7 +842,11 @@ def test_preplace_detour_obstacle_locks_and_checks_height(tmp_path):
     ottoman.bbox_max = np.array([0.25, 0.25, 0.42])
     ottoman.metadata = {"object_uid": "ottoman-uid-1"}
     manager.vlm_service.create_completion = lambda **_: json.dumps(
-        {"assets": [{"id": "det_0", "query": "ottoman", "dimensions": [0.5, 0.5, 0.42]}]}
+        {
+            "assets": [
+                {"id": "det_0", "query": "ottoman", "dimensions": [0.5, 0.5, 0.42]}
+            ]
+        }
     )
     manager.generate_assets = lambda *_: SimpleNamespace(
         successful_assets=[ottoman], failed_assets=[]
@@ -872,13 +902,9 @@ def test_obstacle_accepts_whole_rotated_footprint_on_zone_boundary(tmp_path, kin
     ctx.plan.distractor_blacklist = []
     asset = manager.generate_assets(None).successful_assets[0]
     asset.name = "obstacle"
-    zone = bbox_projection(
-        (asset.bbox_min, asset.bbox_max), pose(x=1, y=2, yaw=yaw)
-    )
+    zone = bbox_projection((asset.bbox_min, asset.bbox_max), pose(x=1, y=2, yaw=yaw))
 
-    obj, _ = ctx._place(
-        asset, (1, 2), yaw, (0, 1), kind, required_zone_poly=zone
-    )
+    obj, _ = ctx._place(asset, (1, 2), yaw, (0, 1), kind, required_zone_poly=zone)
 
     footprint = bbox_projection((obj.bbox_min, obj.bbox_max), ctx.world_pose(obj))
     assert zone.buffer(1e-8).covers(footprint)
@@ -909,16 +935,25 @@ def test_obstacle_checks_zone_against_pose_after_corridor_push(tmp_path, kind):
 
 @pytest.mark.parametrize("kind", ["blocker", "detour_obstacle"])
 @pytest.mark.parametrize("fitting_attempt", [2, 16, None])
-def test_preplace_rejects_oversized_sideboard_and_retries(tmp_path, kind, fitting_attempt):
+def test_preplace_rejects_oversized_sideboard_and_retries(
+    tmp_path, kind, fitting_attempt
+):
     from copy import copy
+
     from scenesmith.navigation.corridor_anchor import BlockingZone, DetourObstacleZone
 
     ctx, scene, manager, _ = context(tmp_path)
     ctx.plan.landmark_anchors = []
     ctx.plan.distractor_blacklist = []
     zone = DetourObstacleZone(
-        id="sideboard", room_id="actual", pattern="jog", seg_id=0,
-        position_xy=(1, 2), yaw_deg=90, max_width_m=0.48, max_depth_m=0.48,
+        id="sideboard",
+        room_id="actual",
+        pattern="jog",
+        seg_id=0,
+        position_xy=(1, 2),
+        yaw_deg=90,
+        max_width_m=0.48,
+        max_depth_m=0.48,
         polygon_xy=list(box(0.76, 1.76, 1.24, 2.24).exterior.coords),
         asset_hint="sideboard",
     )
@@ -927,10 +962,15 @@ def test_preplace_rejects_oversized_sideboard_and_retries(tmp_path, kind, fittin
         task_id = zone.id
     else:
         ctx.plan.anchored_segments[0].yaw_deg = 0
-        ctx.plan.blocking_zones = [BlockingZone(
-            seg_id=0, room_id="actual", blocked_by_wall=False,
-            position_xy=zone.position_xy, polygon_xy=zone.polygon_xy,
-        )]
+        ctx.plan.blocking_zones = [
+            BlockingZone(
+                seg_id=0,
+                room_id="actual",
+                blocked_by_wall=False,
+                position_xy=zone.position_xy,
+                polygon_xy=zone.polygon_xy,
+            )
+        ]
         task_id = "0"
     # Actual proportions from the failed high run: the 0.48m requested width
     # became 1.09m after uniform scaling to a 0.70m height.
@@ -951,9 +991,17 @@ def test_preplace_rejects_oversized_sideboard_and_retries(tmp_path, kind, fittin
         if "failed_dimensions" in payload:
             revisions.append(payload)
             return json.dumps({"query": "compact stool", "dimensions": [0.3, 0.3, 0.5]})
-        return json.dumps({"assets": [{
-            "id": task_id, "query": "compact sideboard", "dimensions": [0.48, 0.45, 0.7]
-        }]})
+        return json.dumps(
+            {
+                "assets": [
+                    {
+                        "id": task_id,
+                        "query": "compact sideboard",
+                        "dimensions": [0.48, 0.45, 0.7],
+                    }
+                ]
+            }
+        )
 
     def generate(request):
         requests.append(request)
@@ -966,8 +1014,11 @@ def test_preplace_rejects_oversized_sideboard_and_retries(tmp_path, kind, fittin
     if fitting_attempt is not None:
         manifest = ctx.preplace(manager)
         assert len(requests) == fitting_attempt
-        records = (manifest.placed_detour_obstacles if kind == "detour_obstacle"
-                   else manifest.placed_blockers)
+        records = (
+            manifest.placed_detour_obstacles
+            if kind == "detour_obstacle"
+            else manifest.placed_blockers
+        )
         record = records[0]
         obj = scene.get_object(record.object_id)
         assert obj.metadata["object_uid"] == "fitting_stool"

@@ -3,9 +3,11 @@
 import json
 import math
 import sys
+
 from pathlib import Path
 
 import bpy
+
 from mathutils import Matrix, Vector
 from shapely import affinity
 from shapely.geometry import box

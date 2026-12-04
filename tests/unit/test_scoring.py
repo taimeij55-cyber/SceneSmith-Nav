@@ -17,19 +17,28 @@ from scenesmith.agent_utils.scoring import (
 )
 
 
-@pytest.mark.parametrize("score_type", [
-    FloorPlanCritiqueWithScores, FurnitureCritiqueWithScores,
-    ManipulandCritiqueWithScores, WallCritiqueWithScores, CeilingCritiqueWithScores,
-])
+@pytest.mark.parametrize(
+    "score_type",
+    [
+        FloorPlanCritiqueWithScores,
+        FurnitureCritiqueWithScores,
+        ManipulandCritiqueWithScores,
+        WallCritiqueWithScores,
+        CeilingCritiqueWithScores,
+    ],
+)
 def test_category_fields_survive_changed_display_names(score_type):
     names = [field.name for field in fields(score_type) if field.name != "critique"]
-    previous = score_type(critique="before", **{
-        name: CategoryScore(name, 7, "before") for name in names
-    })
-    current = score_type(critique="after", **{
-        name: CategoryScore(name.replace("_", " ").title(), 8, "after")
-        for name in names
-    })
+    previous = score_type(
+        critique="before", **{name: CategoryScore(name, 7, "before") for name in names}
+    )
+    current = score_type(
+        critique="after",
+        **{
+            name: CategoryScore(name.replace("_", " ").title(), 8, "after")
+            for name in names
+        },
+    )
     # Also allow translated/duplicate display labels; fields still identify scores.
     getattr(current, names[-1]).name = "真实感"
     assert compute_score_deltas(current, previous) == dict.fromkeys(names, 1)

@@ -1035,7 +1035,9 @@ class AssetManager:
             successful_assets=successful_objects, failed_assets=failed_assets
         )
 
-    def generate_assets(self, request: AssetGenerationRequest, nav_plan=None) -> AssetGenerationResult:
+    def generate_assets(
+        self, request: AssetGenerationRequest, nav_plan=None
+    ) -> AssetGenerationResult:
         """Generate scene assets using configured source (generated or hssd).
 
         If router is enabled, analyzes requests to split composites and filter
@@ -1048,7 +1050,9 @@ class AssetManager:
             AssetGenerationResult with successful assets and failure information.
         """
         if nav_plan is not None:
-            from scenesmith.navigation.stage2_constraints import intrinsic_asset_metadata
+            from scenesmith.navigation.stage2_constraints import (
+                intrinsic_asset_metadata,
+            )
 
             result = self.generate_assets(request)
             for obj in result.successful_assets:
@@ -1098,7 +1102,8 @@ class AssetManager:
         if workers > 1 and request.object_descriptions:
             # Initialize shared metadata/index before worker threads read it.
             self.sam3d_objects.search(
-                request.object_descriptions[0], request.object_type.value,
+                request.object_descriptions[0],
+                request.object_type.value,
                 request.desired_dimensions[0],
                 **select_kwargs,
             )
@@ -1110,8 +1115,11 @@ class AssetManager:
                 if key not in selections:
                     selections[key] = pool.submit(
                         self.sam3d_objects.select,
-                        description, request.object_type.value, dimensions,
-                        self.vlm_service, self.cfg.openai.model,
+                        description,
+                        request.object_type.value,
+                        dimensions,
+                        self.vlm_service,
+                        self.cfg.openai.model,
                         **select_kwargs,
                     )
             # All submitted work remains concurrent. Registration below consumes
@@ -1187,14 +1195,22 @@ class AssetManager:
                     result = self._retrieve_hssd_assets(fallback_request)
                     successful.extend(result.successful_assets)
                     failed.extend(
-                        FailedAsset(index, description, f"SAM3D: {error}; HSSD: {item.error_message}")
+                        FailedAsset(
+                            index,
+                            description,
+                            f"SAM3D: {error}; HSSD: {item.error_message}",
+                        )
                         for item in result.failed_assets
                     )
                 except Exception as fallback_error:
                     console_logger.exception("HSSD fallback failed: %s", description)
-                    failed.append(FailedAsset(
-                        index, description, f"SAM3D: {error}; HSSD: {fallback_error}"
-                    ))
+                    failed.append(
+                        FailedAsset(
+                            index,
+                            description,
+                            f"SAM3D: {error}; HSSD: {fallback_error}",
+                        )
+                    )
             except Exception as error:
                 console_logger.exception(
                     "SAM3D Objects retrieval failed: %s", description

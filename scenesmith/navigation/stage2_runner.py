@@ -2,15 +2,16 @@
 
 import argparse
 import asyncio
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
 from .corridor_anchor import AnchoredNavPlan, extract_layout_2d
 from .stage2_constraints import Stage2NavManifest, render_stage2_preview
@@ -85,6 +86,7 @@ def run(
 ):
     from hydra import compose, initialize_config_dir
     from omegaconf import OmegaConf
+
     from scenesmith.utils.local_credentials import load_deepseek_credentials
     from scenesmith.utils.omegaconf import register_resolvers
 
@@ -173,6 +175,7 @@ def run(
         return manifest
 
     import bpy  # noqa: F401 -- must precede Drake.
+
     from scenesmith.agent_utils.house import HouseLayout
     from scenesmith.agent_utils.room import ObjectType, RoomScene
     from scenesmith.furniture_agents.stateful_furniture_agent import (
@@ -215,14 +218,26 @@ def run(
             )
             try:
                 if kit_library is None:
-                    asyncio.run(agent.add_furniture(scene, nav_plan=plan, nav_layout=house))
+                    asyncio.run(
+                        agent.add_furniture(scene, nav_plan=plan, nav_layout=house)
+                    )
                 else:
-                    asyncio.run(agent.add_furniture(scene, nav_plan=plan, nav_layout=house,
-                                                   kit_library=library, kit_seed=kit_seed))
+                    asyncio.run(
+                        agent.add_furniture(
+                            scene,
+                            nav_plan=plan,
+                            nav_layout=house,
+                            kit_library=library,
+                            kit_seed=kit_seed,
+                        )
+                    )
                 local = agent.nav_manifest
                 room_placed = []
                 for obj in scene.objects.values():
-                    if obj.object_type not in {ObjectType.FURNITURE, ObjectType.MANIPULAND}:
+                    if obj.object_type not in {
+                        ObjectType.FURNITURE,
+                        ObjectType.MANIPULAND,
+                    }:
                         continue
                     scene.nav_constraints.check_object(obj)
                     record = {
@@ -299,8 +314,13 @@ def main():
     group.add_argument("--prompt")
     parser.add_argument("--out-dir", type=Path, required=True)
     from .bundle_cache import DEFAULT_BUNDLE_DIR
-    parser.add_argument("--kit-library", "--bundle-cache", type=Path, default=DEFAULT_BUNDLE_DIR)
-    parser.add_argument("--no-bundle-cache", dest="kit_library", action="store_const", const=None)
+
+    parser.add_argument(
+        "--kit-library", "--bundle-cache", type=Path, default=DEFAULT_BUNDLE_DIR
+    )
+    parser.add_argument(
+        "--no-bundle-cache", dest="kit_library", action="store_const", const=None
+    )
     parser.add_argument("--kit-seed", type=int, default=0)
     parser.add_argument("--parallel-rooms", type=int, default=1)
     parser.add_argument("--room-id")

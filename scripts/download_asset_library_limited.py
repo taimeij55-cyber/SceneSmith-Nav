@@ -3,14 +3,16 @@
 
 import argparse
 import os
-from pathlib import Path
 import time
+
+from pathlib import Path
 
 os.environ["HF_HUB_DISABLE_XET"] = "1"
 os.environ["HF_HUB_ENABLE_HF_TRANSFER"] = "0"
 os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
 
 import requests
+
 from huggingface_hub import constants, snapshot_download
 
 
@@ -29,7 +31,9 @@ def main():
 
     def limited_content(self, chunk_size=1, decode_unicode=False):
         previous = time.monotonic()
-        for chunk in original(self, chunk_size=chunk_size, decode_unicode=decode_unicode):
+        for chunk in original(
+            self, chunk_size=chunk_size, decode_unicode=decode_unicode
+        ):
             wait = len(chunk) / args.bytes_per_second - (time.monotonic() - previous)
             if wait > 0:
                 time.sleep(wait)
@@ -55,7 +59,9 @@ def main():
             "data/scenesmith-preprocessed-data",
         ),
     }[args.library]
-    print(f"{repo}: {root / directory}; limit={args.bytes_per_second} bytes/s", flush=True)
+    print(
+        f"{repo}: {root / directory}; limit={args.bytes_per_second} bytes/s", flush=True
+    )
     for attempt in range(1, 11):
         try:
             snapshot_download(
@@ -66,7 +72,11 @@ def main():
                 max_workers=1,
                 force_download=False,
                 token=True if args.library == "hssd" else None,
-                allow_patterns="ambientcg/embeddings/**" if args.library == "ambientcg-index" else None,
+                allow_patterns=(
+                    "ambientcg/embeddings/**"
+                    if args.library == "ambientcg-index"
+                    else None
+                ),
             )
             print("全库下载完成", flush=True)
             return

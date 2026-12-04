@@ -3,19 +3,21 @@
 import json
 import threading
 import time
+
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+
 from pydantic import ValidationError
 
 from scenesmith.asset_combos import (
     ComboRecipe,
     PlacementPlan,
+    bounds,
+    fit_on_surface,
     load_requests,
     place_tree,
-    fit_on_surface,
-    bounds,
     run_batch,
 )
 
@@ -356,7 +358,10 @@ def test_plan_and_place_with_recovery_reretrieves_unfit_small_object(tmp_path):
     small_surface["bounding_box_max"] = [0.2, 0.2, 1]
 
     oversized_item = obj([0.6, 0.6, 0.15])
-    oversized_item["metadata"] = {"asset_source": "sam3d_objects", "object_uid": "big_uid"}
+    oversized_item["metadata"] = {
+        "asset_source": "sam3d_objects",
+        "object_uid": "big_uid",
+    }
     templates = {"root": obj([1, 1, 1], [small_surface]), "item": oversized_item}
 
     class Model:
@@ -367,14 +372,21 @@ def test_plan_and_place_with_recovery_reretrieves_unfit_small_object(tmp_path):
                 return {"asset_query": "compact item", "dimensions_m": [0.2, 0.2, 0.1]}
             return {
                 "placements": [
-                    {"instance_index": 0, "surface_index": 0, "xy": [0, 0], "yaw_deg": 0}
+                    {
+                        "instance_index": 0,
+                        "surface_index": 0,
+                        "xy": [0, 0],
+                        "yaw_deg": 0,
+                    }
                 ]
             }
 
     seen_excludes = []
 
     class Library:
-        def select(self, query, category, dimensions, vlm, model_name, exclude_uids=None):
+        def select(
+            self, query, category, dimensions, vlm, model_name, exclude_uids=None
+        ):
             seen_excludes.append(list(exclude_uids or []))
             return {"object_uid": "small_uid"}
 

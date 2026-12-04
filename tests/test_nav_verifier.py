@@ -1,20 +1,23 @@
 """Offline terminal occupancy, locks, blacklist and native navigation hooks."""
 
+import json
+
 from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
-import json
+
 import numpy as np
 import pytest
+
 from shapely.geometry import box
 
 from scenesmith.navigation.corridor_anchor import AnchoredNavPlan
 from scenesmith.navigation.stage2_constraints import Stage2NavManifest
 from scenesmith.navigation.verifier import (
     build_occupancy_grid,
-    verify_scene,
     object_world_pose,
     sample_waypoints,
+    verify_scene,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -175,9 +178,11 @@ def test_rotation_and_room_origin():
 
 def test_native_wall_and_manipuland_transaction_hooks():
     import bpy  # noqa: F401
+
+    from pydrake.all import RigidTransform
+
     from scenesmith.agent_utils.house import HouseScene
     from scenesmith.agent_utils.room import ObjectType, SceneObject
-    from pydrake.all import RigidTransform
     from scenesmith.navigation.stage35_constraints import prepare_navigation
 
     state, plan, manifest = fixture()
@@ -232,6 +237,7 @@ def test_native_wall_and_manipuland_transaction_hooks():
 def test_navigation_locked_manipuland_is_welded_for_physics():
     import bpy  # noqa: F401
     import yaml
+
     from scenesmith.agent_utils.house import HouseScene
     from scenesmith.agent_utils.room import ObjectType
 
@@ -272,8 +278,10 @@ def test_profile_override_rebuilds_corridors_without_mutating_source():
 def test_surface_priority_uses_native_placement_and_locks_result(tmp_path, monkeypatch):
     import bpy  # noqa: F401
     import trimesh
+
     from omegaconf import OmegaConf
     from pydrake.all import RigidTransform
+
     from scenesmith.agent_utils import room as room_module
     from scenesmith.agent_utils.house import HouseScene
     from scenesmith.agent_utils.room import ObjectType, SceneObject, SupportSurface
@@ -352,21 +360,29 @@ def test_surface_priority_uses_native_placement_and_locks_result(tmp_path, monke
         scene.remove_object(record.object_id)
 
 
-@pytest.mark.parametrize("start_stage,stop_after_stage,skip_video", [
-    (3, 5, False), (3, 4, False), (5, 5, True),
-])
+@pytest.mark.parametrize(
+    "start_stage,stop_after_stage,skip_video",
+    [
+        (3, 5, False),
+        (3, 4, False),
+        (5, 5, True),
+    ],
+)
 def test_pipeline_native_stage_order_shared_loop_and_checkpoint_paths(
     tmp_path, monkeypatch, start_stage, stop_after_stage, skip_video
 ):
     import asyncio
+
     import bpy  # noqa: F401
+
     from omegaconf import OmegaConf
+
     from scenesmith.agent_utils.house import HouseScene
-    from scenesmith.utils.omegaconf import register_resolvers
-    from scenesmith.wall_agents import stateful_wall_agent
     from scenesmith.ceiling_agents import stateful_ceiling_agent
     from scenesmith.manipuland_agents import stateful_manipuland_agent
     from scenesmith.navigation import pipeline, stage35_constraints
+    from scenesmith.utils.omegaconf import register_resolvers
+    from scenesmith.wall_agents import stateful_wall_agent
 
     if not OmegaConf.has_resolver("not"):
         register_resolvers()
@@ -378,9 +394,14 @@ def test_pipeline_native_stage_order_shared_loop_and_checkpoint_paths(
     (source / "stage2_manifest.json").write_text(manifest.model_dump_json())
     prior_timings = []
     if start_stage == 5:
-        (source / "pipeline_checkpoint.json").write_text(json.dumps({"completed_stage": 4}))
-        prior_timings = [dict(room_id=rid, stage=stage, seconds=1)
-                         for rid in state["rooms"] for stage in ("stage3_wall", "stage4_ceiling")]
+        (source / "pipeline_checkpoint.json").write_text(
+            json.dumps({"completed_stage": 4})
+        )
+        prior_timings = [
+            dict(room_id=rid, stage=stage, seconds=1)
+            for rid in state["rooms"]
+            for stage in ("stage3_wall", "stage4_ceiling")
+        ]
         (source / "pipeline_timings.json").write_text(json.dumps(prior_timings))
     material = tmp_path / "material.bin"
     material.write_bytes(b"material")
@@ -459,7 +480,9 @@ def test_pipeline_native_stage_order_shared_loop_and_checkpoint_paths(
 
     def verify(*args):
         verification_calls.append(args)
-        return SimpleNamespace(verification=SimpleNamespace(model_dump_json=lambda **kwargs: "{}"))
+        return SimpleNamespace(
+            verification=SimpleNamespace(model_dump_json=lambda **kwargs: "{}")
+        )
 
     monkeypatch.setattr(pipeline, "verify_scene", verify)
     video_commands = []
@@ -471,25 +494,34 @@ def test_pipeline_native_stage_order_shared_loop_and_checkpoint_paths(
         (out / "navigation_video/robot_navigation.mp4").write_bytes(b"video")
 
     monkeypatch.setattr(pipeline.subprocess, "run", render_video)
-    pipeline.continue_stage35(source, out, start_stage=start_stage,
-                              stop_after_stage=stop_after_stage, skip_video=skip_video)
+    pipeline.continue_stage35(
+        source,
+        out,
+        start_stage=start_stage,
+        stop_after_stage=stop_after_stage,
+        skip_video=skip_video,
+    )
     assert len(verification_calls) == (0 if stop_after_stage == 4 else 1)
     assert len(video_commands) == (1 if stop_after_stage == 5 and not skip_video else 0)
     if video_commands:
         command = video_commands[0]
         assert command[command.index("--final-dir") + 1] == str(out)
         for flag, value in {
-        "--camera-height": "0.50",
-        "--speed": "0.40",
-        "--turn-speed": "45",
-        "--fps": "20",
-        "--width": "960",
-        "--height": "540",
+            "--camera-height": "0.50",
+            "--speed": "0.40",
+            "--turn-speed": "45",
+            "--fps": "20",
+            "--width": "960",
+            "--height": "540",
         }.items():
             assert command[command.index(flag) + 1] == value
     agent_calls = [c for c in calls if c[0] != "assemble"]
     assert ("assemble", True) in calls
-    methods = [(3, "add_wall_objects"), (4, "add_ceiling_objects"), (5, "add_manipulands")]
+    methods = [
+        (3, "add_wall_objects"),
+        (4, "add_ceiling_objects"),
+        (5, "add_manipulands"),
+    ]
     assert [c[1] for c in agent_calls] == [
         method for stage, method in methods if start_stage <= stage <= stop_after_stage
     ] * 2
@@ -514,7 +546,7 @@ def test_pipeline_native_stage_order_shared_loop_and_checkpoint_paths(
     if stop_after_stage == 4:
         assert not (out / "navigation_video").exists()
         assert not (out / "nav_gt.json").exists()
-        assert not any(out.glob('room_*/stage5_manipulands'))
+        assert not any(out.glob("room_*/stage5_manipulands"))
     else:
         assert (out / "full_pipeline_summary.log").is_file()
 

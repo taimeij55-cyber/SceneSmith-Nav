@@ -2,7 +2,6 @@
 
 import json
 
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -84,17 +83,28 @@ def test_invalid_backend_fails_early(data):
 
 def test_specific_category_wins_over_generic_words():
     from types import SimpleNamespace
-    from scenesmith.agent_utils.hssd_retrieval.metadata_similarity import get_metadata_candidates
 
-    categories = {"table.n.02": "table", "coffee_table.n.01": "coffee",
-                  "floor_lamp.n.01": "lamp", "swivel_chair.n.01": "office"}
+    from scenesmith.agent_utils.hssd_retrieval.metadata_similarity import (
+        get_metadata_candidates,
+    )
+
+    categories = {
+        "table.n.02": "table",
+        "coffee_table.n.01": "coffee",
+        "floor_lamp.n.01": "lamp",
+        "swivel_chair.n.01": "office",
+    }
     data = SimpleNamespace(
         object_categories={"large_objects": list(categories)},
-        metadata_by_wordnet={k: [SimpleNamespace(mesh_id=v, name=v)]
-                             for k, v in categories.items()},
+        metadata_by_wordnet={
+            k: [SimpleNamespace(mesh_id=v, name=v)] for k, v in categories.items()
+        },
     )
-    for query, expected in [("wooden coffee table", "coffee"),
-                            ("office chair", "office"), ("floor lamp", "lamp")]:
+    for query, expected in [
+        ("wooden coffee table", "coffee"),
+        ("office chair", "office"),
+        ("floor lamp", "lamp"),
+    ]:
         found = get_metadata_candidates(query, data, "large_objects", 5)
         assert [item[0] for item in found] == [expected]
 
@@ -134,8 +144,10 @@ def test_server_stop_releases_thread_and_port(data, monkeypatch):
 def test_missing_mesh_is_filtered_before_top_k(data):
     models, index = data
     # The first lexical candidate is missing; top-K must still find the second.
-    (models / 'objects/a/aaa.glb').unlink()
-    retriever = HssdRetriever(HssdConfig(models, index, use_top_k=1, retrieval_backend='metadata'))
-    results = retriever.retrieve_multiple('chair', 'FURNITURE')
-    assert [result.mesh_id for result in results] == ['bbb']
-    assert retriever.preprocessed_data.get_metadata('aaa') is None
+    (models / "objects/a/aaa.glb").unlink()
+    retriever = HssdRetriever(
+        HssdConfig(models, index, use_top_k=1, retrieval_backend="metadata")
+    )
+    results = retriever.retrieve_multiple("chair", "FURNITURE")
+    assert [result.mesh_id for result in results] == ["bbb"]
+    assert retriever.preprocessed_data.get_metadata("aaa") is None

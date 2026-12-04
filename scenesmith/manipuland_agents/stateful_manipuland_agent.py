@@ -718,10 +718,13 @@ class StatefulManipulandAgent(BaseStatefulAgent, BaseManipulandAgent):
         self.scene = scene
         if nav_plan is not None:
             from scenesmith.navigation.stage35_constraints import prepare_navigation
-            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
-            from scenesmith.navigation.stage35_constraints import preplace_surface_landmarks
-            preplace_surface_landmarks(self, scene, nav_plan, nav_manifest)
 
+            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
+            from scenesmith.navigation.stage35_constraints import (
+                preplace_surface_landmarks,
+            )
+
+            preplace_surface_landmarks(self, scene, nav_plan, nav_manifest)
 
         # Clear render cache to ensure fresh renders for manipulands.
         # This prevents cache key collisions when object IDs are reused.

@@ -1,7 +1,9 @@
 """Offline checks for the prototype combination builder's geometry contracts."""
 
 import importlib.util
+
 from pathlib import Path
+
 import numpy as np
 
 spec = importlib.util.spec_from_file_location(

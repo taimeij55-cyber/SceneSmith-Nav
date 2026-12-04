@@ -26,8 +26,11 @@ def get_metadata_candidates(
     query = words(text_description)
     # Common indoor synonyms used by the designer, mapped to HSSD labels.
     for synonym, canonical in {
-        "couch": "sofa", "bookshelf": "bookcase", "bookshelve": "bookcase",
-        "nightstand": "nightstand", "television": "tv",
+        "couch": "sofa",
+        "bookshelf": "bookcase",
+        "bookshelve": "bookcase",
+        "nightstand": "nightstand",
+        "television": "tv",
     }.items():
         if synonym in query:
             query.add(canonical)

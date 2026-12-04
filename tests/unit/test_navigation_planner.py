@@ -2,15 +2,17 @@
 
 import copy
 import json
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+
 from pydantic import ValidationError
 
 from scenesmith.navigation import (
-    NavigationPlanner,
     NavBlueprint,
+    NavigationPlanner,
     PlannerPlan,
     RobotProfile,
 )
@@ -482,6 +484,7 @@ def test_probe_clearance_threshold(offset, conflict):
 
 def test_probe_uses_heading_and_does_not_test_own_segment():
     import math
+
     from scenesmith.navigation.schema import _blocker_conflict_ids
 
     translations = [((0, -2), (0, 0), 1)]
@@ -618,7 +621,10 @@ def test_obstacle_level_low_expands_jog_and_preserves_clean_instruction():
     assert result.segments[1].detour_id == "det_0"
     assert result.detour_obstacles[0].anchor_seg_id == 0
     assert result.landmarks[0].anchor_seg_id == len(result.segments) - 1
-    assert "LOW (1 mid-route furniture detour)" in client.chat.completions.create.call_args.kwargs["messages"][0]["content"]
+    assert (
+        "LOW (1 mid-route furniture detour)"
+        in client.chat.completions.create.call_args.kwargs["messages"][0]["content"]
+    )
 
 
 def test_obstacle_level_high_expands_chicane_jog_and_corner():
@@ -642,13 +648,43 @@ def test_obstacle_level_high_expands_chicane_jog_and_corner():
     base["segments"][6]["end_blocking"] = "landmark_ahead"
     base["landmarks"][0].update(room_id="room_2", anchor_seg_id=6)
     base["detour_obstacles"] = [
-        dict(id="d1", room_id="room_0", anchor_seg_id=0, pattern="jog", side="left", asset_hint="bench"),
-        dict(id="d2", room_id="room_1", anchor_seg_id=2, pattern="chicane", side="right", asset_hint="coffee table"),
-        dict(id="d3", room_id="room_1", anchor_seg_id=3, pattern="corner", side="left", asset_hint="potted plant"),
-        dict(id="d4", room_id="room_2", anchor_seg_id=6, pattern="jog", side="right", asset_hint="side table"),
+        dict(
+            id="d1",
+            room_id="room_0",
+            anchor_seg_id=0,
+            pattern="jog",
+            side="left",
+            asset_hint="bench",
+        ),
+        dict(
+            id="d2",
+            room_id="room_1",
+            anchor_seg_id=2,
+            pattern="chicane",
+            side="right",
+            asset_hint="coffee table",
+        ),
+        dict(
+            id="d3",
+            room_id="room_1",
+            anchor_seg_id=3,
+            pattern="corner",
+            side="left",
+            asset_hint="potted plant",
+        ),
+        dict(
+            id="d4",
+            room_id="room_2",
+            anchor_seg_id=6,
+            pattern="jog",
+            side="right",
+            asset_hint="side table",
+        ),
     ]
     client = fake_client(json.dumps(base))
-    result = NavigationPlanner(client=client, obstacle_level="high").plan("穿过门进卧室再到书房")
+    result = NavigationPlanner(client=client, obstacle_level="high").plan(
+        "穿过门进卧室再到书房"
+    )
     assert result.obstacle_level == "high"
     assert len(result.detour_obstacles) == 4
     corner = next(d for d in result.detour_obstacles if d.id == "d3")
@@ -677,7 +713,9 @@ def test_obstacle_level_rejects_short_segment_and_jog_between_doors():
         dict(id="d1", room_id="room_1", anchor_seg_id=2, pattern="jog", side="left"),
     ]
     with pytest.raises(ValueError, match="between two doorways"):
-        NavigationPlanner._expand_detour_obstacles(PlannerPlan.model_validate(bad), "low")
+        NavigationPlanner._expand_detour_obstacles(
+            PlannerPlan.model_validate(bad), "low"
+        )
 
     short = make_plan()
     short["segments"][0]["length_m"] = 2.0
@@ -685,10 +723,14 @@ def test_obstacle_level_rejects_short_segment_and_jog_between_doors():
         dict(id="d1", room_id="room_0", anchor_seg_id=0, pattern="jog", side="left")
     ]
     with pytest.raises(ValueError, match="at least 2.6m"):
-        NavigationPlanner._expand_detour_obstacles(PlannerPlan.model_validate(short), "low")
+        NavigationPlanner._expand_detour_obstacles(
+            PlannerPlan.model_validate(short), "low"
+        )
 
     with pytest.raises(ValueError, match="obstacle_level='none'"):
-        NavigationPlanner._expand_detour_obstacles(PlannerPlan.model_validate(short), "none")
+        NavigationPlanner._expand_detour_obstacles(
+            PlannerPlan.model_validate(short), "none"
+        )
 
 
 def test_plan_autofills_missing_turn_blocker_on_base_straight():

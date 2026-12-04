@@ -2,6 +2,7 @@
 
 import json
 import os
+
 from typing import Annotated
 
 from openai import OpenAI

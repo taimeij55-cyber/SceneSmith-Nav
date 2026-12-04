@@ -4,19 +4,21 @@ No asset names or room-to-furniture tables: queries come from anchors or the
 room-conditioned model, geometry checks use the materialized asset bounds.
 """
 
-from itertools import product
-from pathlib import Path
 import json
 import logging
 import math
 import re
 
+from itertools import product
+from pathlib import Path
+
 import numpy as np
+
 from pydantic import BaseModel, ConfigDict, Field
 from shapely.geometry import LineString, MultiPoint, Point, Polygon
 from shapely.ops import nearest_points, unary_union
 
-from .corridor_anchor import AnchoredNavPlan, extract_layout_2d, _door_line
+from .corridor_anchor import AnchoredNavPlan, _door_line, extract_layout_2d
 
 console_logger = logging.getLogger(__name__)
 
@@ -241,8 +243,14 @@ def push_bbox_outward(obj_bbox_3d, obj_pose, corridor_polys, room_polygon, norma
 
 
 def build_stage2_nav_prompt_block(
-    plan, room_id, locked_records, *, room_polygon, room_origin,
-    available_bundles=None, room_type=None,
+    plan,
+    room_id,
+    locked_records,
+    *,
+    room_polygon,
+    room_origin,
+    available_bundles=None,
+    room_type=None,
 ) -> str:
     """Compact local-coordinate guidance; exact keepout geometry stays in plan."""
     origin = np.asarray(room_origin)
@@ -318,8 +326,13 @@ def build_stage2_nav_prompt_block(
     if available_bundles is not None:
         from .bundle_cache import summarize_available_bundles
 
-        lines.append("Available cached bundles: " + json.dumps(
-            summarize_available_bundles(available_bundles, room_type), separators=(",", ":")))
+        lines.append(
+            "Available cached bundles: "
+            + json.dumps(
+                summarize_available_bundles(available_bundles, room_type),
+                separators=(",", ":"),
+            )
+        )
         lines.append(
             "When planning a functional area covered by the cache, first choose its room-local "
             "(x,y,yaw_deg), then call place_cached_bundle(category,x,y,yaw_deg,style_hint) "
@@ -368,11 +381,8 @@ class Stage2Constraints:
         if violates_corridor_keepout(bounds, world, self.plan):
             raise ValueError("Navigation corridor rejects furniture: " + obj.name)
         footprint = bbox_projection(bounds, world)
-        if (
-            str(obj.object_id) not in self.locked
-            and violates_landmark_proximity(
-                obj, footprint, self.scene.room_id, self.plan
-            )
+        if str(obj.object_id) not in self.locked and violates_landmark_proximity(
+            obj, footprint, self.scene.room_id, self.plan
         ):
             raise ValueError(
                 f"Navigation landmark proximity (blacklist) rejects background asset '{obj.name}' within 1.50m of a locked landmark"
@@ -388,7 +398,8 @@ class Stage2Constraints:
                 or other.object_type != ObjectType.FURNITURE
                 or (
                     obj.metadata.get("combo_instance_id") is not None
-                    and obj.metadata["combo_instance_id"] == other.metadata.get("combo_instance_id")
+                    and obj.metadata["combo_instance_id"]
+                    == other.metadata.get("combo_instance_id")
                 )
             ):
                 continue
@@ -408,7 +419,9 @@ class Stage2Constraints:
 
     def check_restore(self, state):
         for oid, snapshot in self.locked.items():
-            if snapshot["metadata"].get("combo_locked") and not snapshot["metadata"].get("nav_locked"):
+            if snapshot["metadata"].get("combo_locked") and not snapshot[
+                "metadata"
+            ].get("nav_locked"):
                 continue  # Cached groups can be revised/restored as complete units.
             if state["objects"][oid] != snapshot:
                 raise ValueError(
@@ -428,7 +441,8 @@ class Stage2Constraints:
                 )
 
     def _place(self, asset, xy, yaw, normal, kind, *, required_zone_poly=None):
-        from pydrake.all import RigidTransform, RollPitchYaw
+        from pydrake.all import RollPitchYaw
+
         from scenesmith.agent_utils.room import copy_scene_object_with_new_pose
 
         # Anchor is bbox center XY, floor contact is actual bbox bottom.
@@ -488,8 +502,7 @@ class Stage2Constraints:
                     bbox_projection(
                         (other.bbox_min, other.bbox_max), self.world_pose(other)
                     )
-                )
-                .area
+                ).area
                 > 1e-6
             ):
                 raise ValueError("Key object bounding boxes overlap: " + other.name)
@@ -498,9 +511,7 @@ class Stage2Constraints:
         self.locked[str(obj.object_id)] = obj.to_dict(scene_dir=self.scene.scene_dir)
         self.scene.add_object(obj)
         self.manifest.locked_object_ids.append(str(obj.object_id))
-        bbox_center = np.mean(
-            np.array(footprint.exterior.coords)[:-1], axis=0
-        )
+        bbox_center = np.mean(np.array(footprint.exterior.coords)[:-1], axis=0)
         return obj, tuple(bbox_center)
 
     def _revise_preplace_spec(
@@ -569,8 +580,11 @@ class Stage2Constraints:
         return current_query, dims
 
     def preplace(
-        self, manager, max_candidate_retries: int = 3,
-        *, max_obstacle_candidate_retries: int = 16,
+        self,
+        manager,
+        max_candidate_retries: int = 3,
+        *,
+        max_obstacle_candidate_retries: int = 16,
     ):
         from scenesmith.agent_utils.asset_manager import AssetGenerationRequest
         from scenesmith.agent_utils.room import ObjectType
@@ -672,15 +686,14 @@ class Stage2Constraints:
                 seg_id = int(task["id"])
             else:
                 seg_id = next(z.seg_id for z in detours if z.id == task["id"])
-            segment = next(
-                s for s in self.plan.anchored_segments if s.seg_id == seg_id
-            )
+            segment = next(s for s in self.plan.anchored_segments if s.seg_id == seg_id)
             excluded_uids: list[str] = []
             current_query = spec["query"]
             current_dims = [float(v) for v in spec["dimensions"]]
             last_error: ValueError | None = None
             candidate_limit = (
-                max_candidate_retries if task["kind"] == "landmark"
+                max_candidate_retries
+                if task["kind"] == "landmark"
                 else max_obstacle_candidate_retries
             )
             for attempt in range(candidate_limit):
@@ -836,7 +849,8 @@ def render_stage2_preview(layout, plan, placed_objects, output_png):
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.patches import Polygon as Patch, Patch as LegendPatch
+
+    from matplotlib.patches import Patch as LegendPatch, Polygon as Patch
 
     # Draw Stage 1's exact geometry and arrows, then overlay actual asset boxes.
     # Keep plotting local here rather than adding hooks to the Stage 1 module.

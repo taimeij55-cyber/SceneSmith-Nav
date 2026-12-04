@@ -426,8 +426,8 @@ class StatefulWallAgent(BaseStatefulAgent, BaseWallAgent):
         self.scene = scene
         if nav_plan is not None:
             from scenesmith.navigation.stage35_constraints import prepare_navigation
-            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
 
+            prepare_navigation(scene, nav_plan, nav_layout, nav_manifest)
 
         # Extract wall surfaces for the room.
         room_id = scene.room_id

@@ -13,14 +13,17 @@ import argparse
 import heapq
 import json
 import math
+
 from collections import deque
 from pathlib import Path
 
 import numpy as np
+
 from PIL import Image, ImageDraw
 
-MOVES = [(dj, di, math.hypot(dj, di)) for dj in (-1, 0, 1)
-         for di in (-1, 0, 1) if dj or di]
+MOVES = [
+    (dj, di, math.hypot(dj, di)) for dj in (-1, 0, 1) for di in (-1, 0, 1) if dj or di
+]
 
 
 def room_rectangles(layout):
@@ -54,11 +57,13 @@ def wall_segments(layout):
                 kind = str(opening.get("opening_type", "")).lower()
                 if kind not in ("door", "open"):
                     continue
-                if kind == "door" and (float(opening.get("sill_height", 0.0)) > 0.15 or
-                                       float(opening.get("height", 2.0)) < 1.65):
+                if kind == "door" and (
+                    float(opening.get("sill_height", 0.0)) > 0.15
+                    or float(opening.get("height", 2.0)) < 1.65
+                ):
                     continue
                 # Important: SceneSmith defines position_along_wall as LEFT EDGE.
-                left = max(0., float(opening["position_along_wall"]))
+                left = max(0.0, float(opening["position_along_wall"]))
                 right = min(length, left + float(opening["width"]))
                 if right > left:
                     open_ranges.append((left, right))
@@ -84,15 +89,17 @@ def wall_segments(layout):
 
 def quat_rotation(wxyz):
     w, x, y, z = map(float, wxyz)
-    norm = math.sqrt(w*w+x*x+y*y+z*z)
+    norm = math.sqrt(w * w + x * x + y * y + z * z)
     if norm < 1e-10:
         raise ValueError("Invalid quaternion in saved SceneSmith object")
-    w, x, y, z = w/norm, x/norm, y/norm, z/norm
-    return np.array([
-        [1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],
-        [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)],
-        [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]
-    ])
+    w, x, y, z = w / norm, x / norm, y / norm, z / norm
+    return np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+    )
 
 
 def convex_hull(points):
@@ -100,8 +107,10 @@ def convex_hull(points):
     pts = sorted(set((float(x), float(y)) for x, y in points))
     if len(pts) < 3:
         return np.asarray(pts)
+
     def cross(o, a, b):
-        return (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0])
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
     low, high = [], []
     for p in pts:
         while len(low) >= 2 and cross(low[-2], low[-1], p) <= 0:
@@ -133,8 +142,14 @@ def object_polygons(state, room_centers, z_low=0.15, z_high=1.75):
             xf = obj["transform"]
             R = quat_rotation(xf["rotation_wxyz"])
             t = np.asarray(xf["translation"], dtype=float) + offset
-            corners = np.array([[a, b, c] for a in (lo[0], hi[0])
-                                for b in (lo[1], hi[1]) for c in (lo[2], hi[2])])
+            corners = np.array(
+                [
+                    [a, b, c]
+                    for a in (lo[0], hi[0])
+                    for b in (lo[1], hi[1])
+                    for c in (lo[2], hi[2])
+                ]
+            )
             world = corners @ R.T + t
             if float(world[:, 2].max()) <= z_low or float(world[:, 2].min()) >= z_high:
                 continue  # rugs, floor decals, high ceiling-only elements
@@ -147,7 +162,7 @@ def object_polygons(state, room_centers, z_low=0.15, z_high=1.75):
 def segment_dist2(points, a, b):
     v = b - a
     denom = max(float(np.dot(v, v)), 1e-12)
-    t = np.clip((points - a) @ v / denom, 0., 1.)
+    t = np.clip((points - a) @ v / denom, 0.0, 1.0)
     d = points - (a + t[:, None] * v)
     return np.einsum("ij,ij->i", d, d)
 
@@ -157,8 +172,10 @@ def bbox_occupied(points, hull, radius):
     inside = np.ones(len(points), dtype=bool)
     near = np.zeros(len(points), dtype=bool)
     for idx, a in enumerate(hull):
-        b = hull[(idx+1) % len(hull)]
-        cross = (b[0] - a[0]) * (points[:, 1] - a[1]) - (b[1] - a[1]) * (points[:, 0] - a[0])
+        b = hull[(idx + 1) % len(hull)]
+        cross = (b[0] - a[0]) * (points[:, 1] - a[1]) - (b[1] - a[1]) * (
+            points[:, 0] - a[0]
+        )
         inside &= cross >= -1e-9
         near |= segment_dist2(points, a, b) <= radius * radius
     return inside | near
@@ -169,8 +186,8 @@ def build_grid(rects, walls, objects, resolution, radius):
     xmax = max(r[2] for r in rects) + resolution
     ymin = min(r[3] for r in rects) - resolution
     ymax = max(r[4] for r in rects) + resolution
-    nx = math.ceil((xmax-xmin)/resolution)
-    ny = math.ceil((ymax-ymin)/resolution)
+    nx = math.ceil((xmax - xmin) / resolution)
+    ny = math.ceil((ymax - ymin) / resolution)
     xs = xmin + (np.arange(nx) + 0.5) * resolution
     ys = ymin + (np.arange(ny) + 0.5) * resolution
     XX, YY = np.meshgrid(xs, ys)
@@ -182,7 +199,7 @@ def build_grid(rects, walls, objects, resolution, radius):
     # Assume wall is ~10cm thick. Dilate by agent radius; openings remain traversable.
     wall_clearance = radius + 0.05
     for a, b in walls:
-        blocked |= segment_dist2(pts, a, b) <= wall_clearance ** 2
+        blocked |= segment_dist2(pts, a, b) <= wall_clearance**2
     for hull, name in objects:
         blocked |= bbox_occupied(pts, hull, radius)
     free = (~blocked).reshape(ny, nx)
@@ -204,8 +221,10 @@ def valid_neighbors(node, free):
 def nearest_free(xy, free, xs, ys):
     ji, ii = np.where(free)
     if not len(ji):
-        raise RuntimeError("No free cells. Check walls, door openings and object bboxes.")
-    d2 = (xs[ii] - xy[0])**2 + (ys[ji] - xy[1])**2
+        raise RuntimeError(
+            "No free cells. Check walls, door openings and object bboxes."
+        )
+    d2 = (xs[ii] - xy[0]) ** 2 + (ys[ji] - xy[1]) ** 2
     k = int(np.argmin(d2))
     if d2[k] > 0.75**2:
         raise RuntimeError(f"Point {xy} is >0.75m from free space")
@@ -213,8 +232,8 @@ def nearest_free(xy, free, xs, ys):
 
 
 def dijkstra(start, free):
-    dists, prev = {start: 0.}, {}
-    heap = [(0., start)]
+    dists, prev = {start: 0.0}, {}
+    heap = [(0.0, start)]
     while heap:
         dist, node = heapq.heappop(heap)
         if dist > dists[node] + 1e-9:
@@ -245,7 +264,9 @@ def auto_endpoints(free):
         if len(component) > len(biggest):
             biggest = component
     if len(biggest) < 2:
-        raise RuntimeError("No connected navigable component with at least two grid cells")
+        raise RuntimeError(
+            "No connected navigable component with at least two grid cells"
+        )
     d = dijkstra(biggest[0], free)
     a = max(d, key=d.get)
     d = dijkstra(a, free)
@@ -254,8 +275,8 @@ def auto_endpoints(free):
 
 
 def astar(start, goal, free):
-    queue = [(0., 0., start)]
-    dist, parent = {start: 0.}, {}
+    queue = [(0.0, 0.0, start)]
+    dist, parent = {start: 0.0}, {}
     while queue:
         _, g, node = heapq.heappop(queue)
         if node == goal:
@@ -269,8 +290,8 @@ def astar(start, goal, free):
             new_g = g + length
             if new_g < dist.get(nb, math.inf):
                 dist[nb], parent[nb] = new_g, node
-                h = math.hypot(goal[0]-nb[0], goal[1]-nb[1])
-                heapq.heappush(queue, (new_g+h, new_g, nb))
+                h = math.hypot(goal[0] - nb[0], goal[1] - nb[1])
+                heapq.heappush(queue, (new_g + h, new_g, nb))
     raise RuntimeError("No route found. Check plotted occupancy and door openings.")
 
 
@@ -278,9 +299,9 @@ def resample_xy(points, step):
     result = [points[0]]
     for a, b in zip(points[:-1], points[1:]):
         n = max(1, math.ceil(math.dist(a, b) / step))
-        for k in range(1, n+1):
-            s = k/n
-            result.append((a[0]*(1-s)+b[0]*s, a[1]*(1-s)+b[1]*s))
+        for k in range(1, n + 1):
+            s = k / n
+            result.append((a[0] * (1 - s) + b[0] * s, a[1] * (1 - s) + b[1] * s))
     return result
 
 
@@ -290,21 +311,27 @@ def plot_grid(free, allowed, path, filename):
     px = im.load()
     for j in range(ny):
         for i in range(nx):
-            px[i, ny-j-1] = (255,255,255) if free[j,i] else ((36,36,36) if allowed[j,i] else (170,170,170))
+            px[i, ny - j - 1] = (
+                (255, 255, 255)
+                if free[j, i]
+                else ((36, 36, 36) if allowed[j, i] else (170, 170, 170))
+            )
     if path:
         draw = ImageDraw.Draw(im)
-        points = [(i,ny-j-1) for j,i in path]
-        draw.line(points, fill=(230,50,50), width=2)
-        for (x,y),color in ((points[0],(0,180,0)),(points[-1],(0,50,230))):
-            draw.ellipse((x-2,y-2,x+2,y+2), fill=color)
-    im.resize((nx*6, ny*6), Image.Resampling.NEAREST).save(filename)
+        points = [(i, ny - j - 1) for j, i in path]
+        draw.line(points, fill=(230, 50, 50), width=2)
+        for (x, y), color in ((points[0], (0, 180, 0)), (points[-1], (0, 50, 230))):
+            draw.ellipse((x - 2, y - 2, x + 2, y + 2), fill=color)
+    im.resize((nx * 6, ny * 6), Image.Resampling.NEAREST).save(filename)
 
 
 def main():
-    p = argparse.ArgumentParser(description="VLN path without problematic Drake mesh point-distance queries")
+    p = argparse.ArgumentParser(
+        description="VLN path without problematic Drake mesh point-distance queries"
+    )
     p.add_argument("--scene", required=True, type=Path)
-    p.add_argument("--start", type=float, nargs=2, metavar=("X","Y"))
-    p.add_argument("--goal", type=float, nargs=2, metavar=("X","Y"))
+    p.add_argument("--start", type=float, nargs=2, metavar=("X", "Y"))
+    p.add_argument("--goal", type=float, nargs=2, metavar=("X", "Y"))
     p.add_argument("--resolution", type=float, default=0.15)
     p.add_argument("--radius", type=float, default=0.23)
     p.add_argument("--height", type=float, default=1.40)
@@ -315,8 +342,20 @@ def main():
         p.error("Set --start and --goal together, or neither")
     root = args.scene.resolve()
     layout_file = root / "house_layout.json"
-    dirs = ["combined_house", "combined_house_after_ceiling", "combined_house_after_wall_objects", "combined_house_after_furniture"]
-    state_file = next((root / s / "house_state.json" for s in dirs if (root / s / "house_state.json").is_file()), None)
+    dirs = [
+        "combined_house",
+        "combined_house_after_ceiling",
+        "combined_house_after_wall_objects",
+        "combined_house_after_furniture",
+    ]
+    state_file = next(
+        (
+            root / s / "house_state.json"
+            for s in dirs
+            if (root / s / "house_state.json").is_file()
+        ),
+        None,
+    )
     if not layout_file.is_file() or state_file is None:
         p.error(f"Missing {layout_file} or combined_house*/house_state.json")
     layout = json.loads(layout_file.read_text(encoding="utf-8"))
@@ -324,7 +363,9 @@ def main():
     rects, centers = room_rectangles(layout)
     walls = wall_segments(layout)
     objs, missing = object_polygons(state, centers)
-    print(f"Rooms: {[r[0] for r in rects]}; wall segments: {len(walls)}; object footprints: {len(objs)}")
+    print(
+        f"Rooms: {[r[0] for r in rects]}; wall segments: {len(walls)}; object footprints: {len(objs)}"
+    )
     print(f"Object source: {state_file}")
     if missing:
         print(f"Warning: {len(missing)} objects missing bbox, omitted: {missing[:8]}")
@@ -344,24 +385,44 @@ def main():
     dense = resample_xy(raw_xy, args.step)
     poses = []
     for k, (x, y) in enumerate(dense):
-        if k+1 < len(dense):
-            xb, yb = dense[k+1]
-            yaw = math.atan2(yb-y, xb-x)
+        if k + 1 < len(dense):
+            xb, yb = dense[k + 1]
+            yaw = math.atan2(yb - y, xb - x)
         else:
-            xa, ya = dense[k-1] if k else (x-1.,y)
-            yaw = math.atan2(y-ya, x-xa)
-        poses.append(dict(step=k, x=round(x,4), y=round(y,4), z=args.height, yaw_rad=round(yaw,5)))
-    length_m = sum(math.dist(a,b) for a,b in zip(raw_xy[:-1], raw_xy[1:]))
-    payload = dict(scene_id=root.name, source_scene=str(root), source_state=str(state_file),
-                   obstacle_model="2D projected object bounding boxes + walls with door openings (approximation)",
-                   full_3d_collision_validated=False, instruction=None,
-                   coordinate_system="Drake global +Z up, XY horizontal, yaw from +X",
-                   start_xy=list(raw_xy[0]), goal_xy=list(raw_xy[-1]),
-                   path_length_m=round(length_m,3), waypoints=poses)
-    (out/"trajectory.json").write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")
+            xa, ya = dense[k - 1] if k else (x - 1.0, y)
+            yaw = math.atan2(y - ya, x - xa)
+        poses.append(
+            dict(
+                step=k,
+                x=round(x, 4),
+                y=round(y, 4),
+                z=args.height,
+                yaw_rad=round(yaw, 5),
+            )
+        )
+    length_m = sum(math.dist(a, b) for a, b in zip(raw_xy[:-1], raw_xy[1:]))
+    payload = dict(
+        scene_id=root.name,
+        source_scene=str(root),
+        source_state=str(state_file),
+        obstacle_model="2D projected object bounding boxes + walls with door openings (approximation)",
+        full_3d_collision_validated=False,
+        instruction=None,
+        coordinate_system="Drake global +Z up, XY horizontal, yaw from +X",
+        start_xy=list(raw_xy[0]),
+        goal_xy=list(raw_xy[-1]),
+        path_length_m=round(length_m, 3),
+        waypoints=poses,
+    )
+    (out / "trajectory.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     print(f"Path: {length_m:.2f} m, {len(poses)} poses")
     print(f"Outputs: {out}")
-    print("IMPORTANT: this is an approximate 2D path. Visually inspect planned_path.png before using it for training.")
+    print(
+        "IMPORTANT: this is an approximate 2D path. Visually inspect planned_path.png before using it for training."
+    )
+
 
 if __name__ == "__main__":
     main()

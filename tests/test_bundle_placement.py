@@ -1,20 +1,20 @@
 """Native bundle transactions, cache discovery and Stage 5 opt-out; no API."""
 
-from copy import deepcopy
 import json
-from pathlib import Path
+
+from copy import deepcopy
 from types import SimpleNamespace
 
 import bpy  # noqa: F401 -- precedes Drake
 import numpy as np
 import pytest
+
 from shapely.geometry import box
 
 from scenesmith.agent_utils.room import RoomScene, SceneObject
 from scenesmith.navigation.bundle_cache import (
     BundlePlacement,
     load_bundles,
-    rank_candidates,
     summarize_available_bundles,
 )
 from scenesmith.navigation.schema import RobotProfile
@@ -312,28 +312,42 @@ def test_tool_has_expected_api(tmp_path):
     }
 
 
-def test_failed_pose_can_be_retried_with_rotation_and_uniform_scale(tmp_path, monkeypatch):
+def test_failed_pose_can_be_retried_with_rotation_and_uniform_scale(
+    tmp_path, monkeypatch
+):
     import xml.etree.ElementTree as ET
 
-    directory = write_bundle(tmp_path / "cache", "kit_01", children=[record("cup", "root", 0.1, x=0.5)])
+    directory = write_bundle(
+        tmp_path / "cache", "kit_01", children=[record("cup", "root", 0.1, x=0.5)]
+    )
     source = json.loads((directory / "scene_state.json").read_text())
     source["objects"]["root"]["sdf_path"] = "assets/shared.sdf"
     source["objects"]["cup"]["sdf_path"] = "assets/shared.sdf"
-    source["objects"]["root"]["support_surfaces"] = [dict(
-        surface_id="top", bounding_box_min=[-0.5, -0.5, 0],
-        bounding_box_max=[0.5, 0.5, 0],
-        transform=dict(translation=[0, 0, 1], rotation_wxyz=[1, 0, 0, 0]),
-        mesh=dict(vertices=[[-0.5, -0.5, 0], [0.5, -0.5, 0], [0, 0.5, 0]], faces=[[0, 1, 2]]),
-    )]
+    source["objects"]["root"]["support_surfaces"] = [
+        dict(
+            surface_id="top",
+            bounding_box_min=[-0.5, -0.5, 0],
+            bounding_box_max=[0.5, 0.5, 0],
+            transform=dict(translation=[0, 0, 1], rotation_wxyz=[1, 0, 0, 0]),
+            mesh=dict(
+                vertices=[[-0.5, -0.5, 0], [0.5, -0.5, 0], [0, 0.5, 0]],
+                faces=[[0, 1, 2]],
+            ),
+        )
+    ]
     source["objects"]["cup"]["placement_info"] = dict(
-        parent_surface_id="top", position_2d=[0.5, 0], rotation_2d=0,
+        parent_surface_id="top",
+        position_2d=[0.5, 0],
+        rotation_2d=0,
         placement_method="on_surface",
     )
     # Two instances of one asset must not cause double scaling of the SDF.
     sdf = directory / "assets/shared.sdf"
-    sdf.write_text('<sdf version="1.7"><model name="test"><link name="body">'
-                   '<visual name="v"><geometry><box><size>1 1 1</size></box></geometry></visual>'
-                   '</link></model></sdf>')
+    sdf.write_text(
+        '<sdf version="1.7"><model name="test"><link name="body">'
+        '<visual name="v"><geometry><box><size>1 1 1</size></box></geometry></visual>'
+        "</link></model></sdf>"
+    )
     (directory / "scene_state.json").write_text(json.dumps(source))
     scene = make_scene(tmp_path / "scene")
     tool = placement(scene, load_bundles(tmp_path / "cache"), monkeypatch)
@@ -341,18 +355,28 @@ def test_failed_pose_can_be_retried_with_rotation_and_uniform_scale(tmp_path, mo
     assert not first["fit"] and not scene.objects
     assert first["attempts"][0]["reason"] == "navigation_or_room_bounds"
     result = tool.place_cached_bundle(
-        "generic", 2, 3, 90, max_attempts=1, scale_factor=0.9,
+        "generic",
+        2,
+        3,
+        90,
+        max_attempts=1,
+        scale_factor=0.9,
         bundle_id=first["attempts"][0]["bundle_id"],
     )
     assert result["fit"] and result["scale_factor"] == 0.9
-    root = next(o for o in scene.objects.values() if o.metadata["combo_parent_id"] is None)
-    cup = next(o for o in scene.objects.values() if o.metadata["combo_parent_id"] is not None)
+    root = next(
+        o for o in scene.objects.values() if o.metadata["combo_parent_id"] is None
+    )
+    cup = next(
+        o for o in scene.objects.values() if o.metadata["combo_parent_id"] is not None
+    )
     np.testing.assert_allclose(root.transform.translation(), [2, 3, 0])
     np.testing.assert_allclose(cup.transform.translation(), [2, 3.45, 0.9])
     np.testing.assert_allclose(root.bbox_max, [0.45, 0.45, 0.18])
     assert root.scale_factor == 0.9
     np.testing.assert_allclose(
-        np.fromstring(ET.parse(root.sdf_path).findtext('.//box/size'), sep=' '), [0.9] * 3
+        np.fromstring(ET.parse(root.sdf_path).findtext(".//box/size"), sep=" "),
+        [0.9] * 3,
     )
     surface = root.support_surfaces[0]
     np.testing.assert_allclose(surface.transform.translation(), [2, 3, 0.9])
@@ -360,7 +384,7 @@ def test_failed_pose_can_be_retried_with_rotation_and_uniform_scale(tmp_path, mo
     np.testing.assert_allclose(surface.mesh.vertices[0], [-0.45, -0.45, 0])
     np.testing.assert_allclose(cup.placement_info.position_2d, [0.45, 0])
     assert cup.placement_info.parent_surface_id == surface.surface_id
-    assert ET.parse(sdf).findtext('.//box/size') == '1 1 1'
+    assert ET.parse(sdf).findtext(".//box/size") == "1 1 1"
     assert json.loads((directory / "scene_state.json").read_text()) == source
 
 
@@ -391,7 +415,9 @@ def test_prompt_exposes_only_room_categories_and_native_fallback(tmp_path):
     assert "revise_cached_bundle" in text and "remove_cached_bundle" in text
 
 
-def test_accepted_group_can_be_revised_or_removed_during_critique(tmp_path, monkeypatch):
+def test_accepted_group_can_be_revised_or_removed_during_critique(
+    tmp_path, monkeypatch
+):
     write_bundle(tmp_path / "cache", "kit_01", children=[record("cup", "root", 0.1)])
     write_bundle(tmp_path / "cache", "kit_02", children=[record("vase", "root", 0.1)])
     scene = make_scene(tmp_path / "scene")
@@ -410,7 +436,9 @@ def test_accepted_group_can_be_revised_or_removed_during_critique(tmp_path, monk
     assert scene.nav_constraints.manifest.locked_object_ids == manifest_before
     revised = tool.revise_cached_bundle(first["root_object_id"], 2, 3, 90)
     assert revised["fit"] and not old_ids.intersection(scene.objects)
-    np.testing.assert_allclose(scene.objects[revised["root_object_id"]].transform.translation(), [2, 3, 0])
+    np.testing.assert_allclose(
+        scene.objects[revised["root_object_id"]].transform.translation(), [2, 3, 0]
+    )
     assert old_assets == {obj.sdf_path for obj in scene.objects.values()}
     # Old copied files are retained for the native best-scene checkpoints.
     assert len(list((scene.scene_dir / "cached_bundles").iterdir())) == 2
@@ -420,14 +448,18 @@ def test_accepted_group_can_be_revised_or_removed_during_critique(tmp_path, monk
     assert set(scene.nav_constraints.locked) == old_ids
     assert set(scene.nav_constraints.manifest.locked_object_ids) == old_ids
     partial = deepcopy(state_before)
-    del partial["objects"][next(oid for oid in old_ids if oid != first["root_object_id"])]
+    del partial["objects"][
+        next(oid for oid in old_ids if oid != first["root_object_id"])
+    ]
     with pytest.raises(ValueError, match="locked cached bundle"):
         scene.restore_from_state_dict(partial)
     modified = deepcopy(state_before)
     modified["objects"][first["root_object_id"]]["transform"]["translation"][0] += 0.2
     with pytest.raises(ValueError, match="locked cached bundle"):
         scene.restore_from_state_dict(modified)
-    swapped = tool.revise_cached_bundle(first["root_object_id"], 2, 3, 90, bundle_id="kit_02")
+    swapped = tool.revise_cached_bundle(
+        first["root_object_id"], 2, 3, 90, bundle_id="kit_02"
+    )
     assert swapped["fit"] and swapped["bundle_id"] == "kit_02"
     assert set(scene.objects) == set(swapped["placed_object_ids"])
     tool.remove_cached_bundle(swapped["root_object_id"])
@@ -440,7 +472,9 @@ def test_group_tools_exposed_and_navigation_locks_not_editable(tmp_path, monkeyp
     scene = make_scene(tmp_path / "scene")
     tool = placement(scene, load_bundles(tmp_path / "cache"), monkeypatch)
     assert {t.name for t in tool.tools()} == {
-        "place_cached_bundle", "revise_cached_bundle", "remove_cached_bundle"
+        "place_cached_bundle",
+        "revise_cached_bundle",
+        "remove_cached_bundle",
     }
     result = tool.place_cached_bundle("generic", 0, 0, 0)
     root = scene.objects[result["root_object_id"]]
@@ -455,6 +489,7 @@ def test_group_tools_exposed_and_navigation_locks_not_editable(tmp_path, monkeyp
 
 def test_tool_does_not_hide_asset_loading_exception(tmp_path, monkeypatch):
     import asyncio
+
     from scenesmith.navigation.bundle_cache import BundlePlacement
 
     placement = BundlePlacement(make_scene(tmp_path), SimpleNamespace(), [])
@@ -507,7 +542,10 @@ def test_native_validators_are_used_without_rendering(tmp_path, monkeypatch):
     assert seen == ["physics", "reachability"]
 
 
-@pytest.mark.parametrize("new_issue", [None, "window_violations", "collisions", "door_violations", "deeper_collision"])
+@pytest.mark.parametrize(
+    "new_issue",
+    [None, "window_violations", "collisions", "door_violations", "deeper_collision"],
+)
 def test_native_trial_only_rejects_new_hard_issues(tmp_path, monkeypatch, new_issue):
     from scenesmith.agent_utils import physics_tools, reachability
     from scenesmith.agent_utils.physics_validation import CollisionPair
@@ -515,7 +553,8 @@ def test_native_trial_only_rejects_new_hard_issues(tmp_path, monkeypatch, new_is
     write_bundle(tmp_path / "cache", "kit_01")
     scene = make_scene(tmp_path / "scene")
     tool = BundlePlacement(
-        scene, SimpleNamespace(reachability=SimpleNamespace(robot_width=0.5)),
+        scene,
+        SimpleNamespace(reachability=SimpleNamespace(robot_width=0.5)),
         load_bundles(tmp_path / "cache"),
     )
     calls = []
@@ -536,9 +575,15 @@ def test_native_trial_only_rejects_new_hard_issues(tmp_path, monkeypatch, new_is
         return details
 
     monkeypatch.setattr(physics_tools, "check_physics_violations", physics)
-    monkeypatch.setattr(reachability, "compute_reachability", lambda *args: SimpleNamespace(
-        is_fully_reachable=True, num_disconnected_regions=1, blocking_furniture_ids=[]
-    ))
+    monkeypatch.setattr(
+        reachability,
+        "compute_reachability",
+        lambda *args: SimpleNamespace(
+            is_fully_reachable=True,
+            num_disconnected_regions=1,
+            blocking_furniture_ids=[],
+        ),
+    )
     result = tool.place_cached_bundle("generic", 0, 0, 0)
     expected = new_issue in (None, "window_violations")
     assert result["fit"] is expected
@@ -549,19 +594,30 @@ def test_native_trial_only_rejects_new_hard_issues(tmp_path, monkeypatch, new_is
         assert not list((scene.scene_dir / "cached_bundles").iterdir())
 
 
-@pytest.mark.parametrize("regions,blockers,expected", [
-    (2, ["old"], True), (3, ["old"], False),
-    (2, ["old", "new"], False), (0, [], False), (1, [], True),
-])
+@pytest.mark.parametrize(
+    "regions,blockers,expected",
+    [
+        (2, ["old"], True),
+        (3, ["old"], False),
+        (2, ["old", "new"], False),
+        (0, [], False),
+        (1, [], True),
+    ],
+)
 def test_reachability_ignores_old_blockage_but_rejects_new(
     tmp_path, monkeypatch, regions, blockers, expected
 ):
     tool = BundlePlacement(make_scene(tmp_path), SimpleNamespace(), [])
     tool._reachability_baseline = (2, {"old"})
-    monkeypatch.setattr(tool, "_reachability", lambda: SimpleNamespace(
-        is_fully_reachable=regions == 1, num_disconnected_regions=regions,
-        blocking_furniture_ids=blockers,
-    ))
+    monkeypatch.setattr(
+        tool,
+        "_reachability",
+        lambda: SimpleNamespace(
+            is_fully_reachable=regions == 1,
+            num_disconnected_regions=regions,
+            blocking_furniture_ids=blockers,
+        ),
+    )
     assert tool.check_reachability() is expected
 
 

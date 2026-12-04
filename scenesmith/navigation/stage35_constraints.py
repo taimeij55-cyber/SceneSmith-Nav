@@ -1,8 +1,11 @@
 """Native wall/manipuland hooks and priority placement of surface landmarks."""
 
 import json
+
 from copy import deepcopy
+
 import numpy as np
+
 from shapely.geometry import MultiPoint
 
 from .stage2_constraints import (
@@ -20,7 +23,8 @@ class FinalNavigationConstraints(Stage2Constraints):
         self.locked = {
             oid: deepcopy(data)
             for oid, data in scene.to_state_dict()["objects"].items()
-            if data["metadata"].get("nav_locked") or data["metadata"].get("combo_locked")
+            if data["metadata"].get("nav_locked")
+            or data["metadata"].get("combo_locked")
         }
 
     def check_object(self, obj, pose=None, bbox=None):
@@ -52,7 +56,9 @@ class FinalNavigationConstraints(Stage2Constraints):
         for oid, snapshot in self.locked.items():
             restored = state["objects"].get(oid)
             if restored is None:
-                raise ValueError("Checkpoint removes a locked navigation object: " + oid)
+                raise ValueError(
+                    "Checkpoint removes a locked navigation object: " + oid
+                )
             # Drake's matrix/quaternion round trip introduces floating-point
             # noise. q and -q also describe exactly the same rotation.
             before = snapshot["transform"]
@@ -67,7 +73,9 @@ class FinalNavigationConstraints(Stage2Constraints):
                 for sign in (1, -1)
             )
             if not (same_position and same_rotation):
-                raise ValueError("Checkpoint changes a locked navigation object: " + oid)
+                raise ValueError(
+                    "Checkpoint changes a locked navigation object: " + oid
+                )
             for key in (
                 "bbox_min",
                 "bbox_max",
@@ -101,17 +109,24 @@ def prepare_navigation(scene, plan, house_layout, manifest):
         room_polygon=scene.nav_constraints.room,
         room_origin=scene.nav_constraints.origin,
     )
-    kits = sorted({obj.metadata["combo_instance_id"] for obj in scene.objects.values()
-                   if obj.metadata.get("combo_populated")})
+    kits = sorted(
+        {
+            obj.metadata["combo_instance_id"]
+            for obj in scene.objects.values()
+            if obj.metadata.get("combo_populated")
+        }
+    )
     if kits:
         scene.text_description += (
-            "\nCached kits are already fully furnished and locked: " + ", ".join(kits)
+            "\nCached kits are already fully furnished and locked: "
+            + ", ".join(kits)
             + ". Do not move, delete, rescale, duplicate, or add small objects to their members."
         )
 
 
 def preplace_surface_landmarks(agent, scene, plan, manifest):
     from omegaconf import OmegaConf
+
     from scenesmith.agent_utils.asset_manager import AssetGenerationRequest
     from scenesmith.agent_utils.room import (
         ObjectType,

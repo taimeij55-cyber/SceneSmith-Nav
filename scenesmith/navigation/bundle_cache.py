@@ -1,23 +1,26 @@
 """Cached asset trees placed through native Stage 2 checks at designer poses."""
 
-from collections import Counter, defaultdict
-from copy import deepcopy
-from dataclasses import asdict
 import json
-from pathlib import Path
 import random
 import shutil
 
+from collections import Counter, defaultdict
+from copy import deepcopy
+from dataclasses import asdict
+from pathlib import Path
+
 import numpy as np
+
 from shapely.ops import unary_union
 
 from scenesmith.asset_combos import pose_matrix
+
 from .kit_library import transform_kit
 from .stage2_constraints import (
+    _words,
     bbox_projection,
     violates_corridor_keepout,
     violates_landmark_proximity,
-    _words,
 )
 
 DEFAULT_BUNDLE_DIR = (
@@ -37,22 +40,42 @@ def restore_bundle_checkpoint(context, state):
             raise ValueError("Checkpoint changes a locked cached bundle: " + instance)
         for oid, record in records.items():
             old = expected[oid]
-            unchanged = all(record[k] == v for k, v in old.items()
-                            if k not in {"transform", "support_surfaces"})
+            unchanged = all(
+                record[k] == v
+                for k, v in old.items()
+                if k not in {"transform", "support_surfaces"}
+            )
             before, after = old["transform"], record["transform"]
-            q1, q2 = np.asarray(before["rotation_wxyz"]), np.asarray(after["rotation_wxyz"])
-            same_pose = np.allclose(before["translation"], after["translation"], rtol=0, atol=1e-9) and any(
-                np.allclose(q1, sign * q2, rtol=0, atol=1e-10) for sign in (1, -1))
+            q1, q2 = np.asarray(before["rotation_wxyz"]), np.asarray(
+                after["rotation_wxyz"]
+            )
+            same_pose = np.allclose(
+                before["translation"], after["translation"], rtol=0, atol=1e-9
+            ) and any(
+                np.allclose(q1, sign * q2, rtol=0, atol=1e-10) for sign in (1, -1)
+            )
             if not (unchanged and same_pose):
                 raise ValueError("Checkpoint changes a locked cached bundle: " + oid)
-    previous = {oid for oid, record in context.locked.items()
-                if record["metadata"].get("combo_locked") and not record["metadata"].get("nav_locked")}
+    previous = {
+        oid
+        for oid, record in context.locked.items()
+        if record["metadata"].get("combo_locked")
+        and not record["metadata"].get("nav_locked")
+    }
     for oid in previous:
         context.locked.pop(oid)
-    restored = {oid: deepcopy(record) for records in groups.values() for oid, record in records.items()}
+    restored = {
+        oid: deepcopy(record)
+        for records in groups.values()
+        for oid, record in records.items()
+    }
     context.locked.update(restored)
-    context.manifest.locked_object_ids[:] = list(dict.fromkeys(
-        [oid for oid in context.manifest.locked_object_ids if oid not in previous] + list(restored)))
+    context.manifest.locked_object_ids[:] = list(
+        dict.fromkeys(
+            [oid for oid in context.manifest.locked_object_ids if oid not in previous]
+            + list(restored)
+        )
+    )
 
 
 def load_bundles(directory=DEFAULT_BUNDLE_DIR):
@@ -181,7 +204,8 @@ class BundlePlacement:
         self._physics_baseline = self._hard_physics_issues()
         result = self._reachability()
         self._reachability_baseline = (
-            result.num_disconnected_regions, set(result.blocking_furniture_ids)
+            result.num_disconnected_regions,
+            set(result.blocking_furniture_ids),
         )
 
     def check_reachability(self):
@@ -213,8 +237,15 @@ class BundlePlacement:
         return True
 
     def place_cached_bundle(
-        self, category, x, y, yaw_deg, style_hint=None, max_attempts=5,
-        scale_factor=1.0, bundle_id=None,
+        self,
+        category,
+        x,
+        y,
+        yaw_deg,
+        style_hint=None,
+        max_attempts=5,
+        scale_factor=1.0,
+        bundle_id=None,
     ):
         from scenesmith.agent_utils.room import SceneObject, UniqueID
 
@@ -225,9 +256,13 @@ class BundlePlacement:
             self.bundles, category, scene.room_type, style_hint, self.rng
         )
         if bundle_id is not None:
-            candidates = [b for b in self.bundles if b["bundle_id"] == bundle_id
-                          and _words(b["category"]) == _words(category)
-                          and ("*" in b["room_types"] or scene.room_type in b["room_types"])]
+            candidates = [
+                b
+                for b in self.bundles
+                if b["bundle_id"] == bundle_id
+                and _words(b["category"]) == _words(category)
+                and ("*" in b["room_types"] or scene.room_type in b["room_types"])
+            ]
         attempts = []
         if candidates[:max_attempts]:
             self.capture_baseline()
@@ -247,8 +282,12 @@ class BundlePlacement:
                         obj.metadata["combo_instance_id"].removesuffix("__")
                         for obj in scene.objects.values()
                         if "combo_instance_id" in obj.metadata
-                    } | {p.name.removesuffix("__") for p in
-                         (scene.scene_dir / "cached_bundles").glob("*") if p.is_dir()},
+                    }
+                    | {
+                        p.name.removesuffix("__")
+                        for p in (scene.scene_dir / "cached_bundles").glob("*")
+                        if p.is_dir()
+                    },
                 )
             )
             prefix += "__"
@@ -268,13 +307,17 @@ class BundlePlacement:
                     ).tolist()
                     if record["placement_info"] is not None:
                         record["placement_info"]["position_2d"] = (
-                            np.asarray(record["placement_info"]["position_2d"]) * scale_factor
+                            np.asarray(record["placement_info"]["position_2d"])
+                            * scale_factor
                         ).tolist()
                     for surface in record["support_surfaces"]:
                         for key in ("bounding_box_min", "bounding_box_max"):
-                            surface[key] = (np.asarray(surface[key]) * scale_factor).tolist()
+                            surface[key] = (
+                                np.asarray(surface[key]) * scale_factor
+                            ).tolist()
                         surface["transform"]["translation"] = (
-                            np.asarray(surface["transform"]["translation"]) * scale_factor
+                            np.asarray(surface["transform"]["translation"])
+                            * scale_factor
                         ).tolist()
                         if surface.get("mesh") is not None:
                             surface["mesh"]["vertices"] = (
@@ -291,7 +334,9 @@ class BundlePlacement:
 
                     # Shared mesh instances must be scaled only once. Only the
                     # copied SDF changes; the cache and other placements stay intact.
-                    for sdf in {r["sdf_path"] for r in records.values() if r["sdf_path"]}:
+                    for sdf in {
+                        r["sdf_path"] for r in records.values() if r["sdf_path"]
+                    }:
                         rescale_sdf(target / sdf, scale_factor)
                 objects = {}
                 for oid, record in records.items():
@@ -381,17 +426,27 @@ class BundlePlacement:
                     scene.objects.update(baseline)
                     if target.exists():
                         shutil.rmtree(target)
-        return dict(fit=False, reason="no_valid_placement", attempts=attempts,
-                    next_step="Choose another position/yaw, a modest uniform scale, or another bundle; retry before individual generation.")
+        return dict(
+            fit=False,
+            reason="no_valid_placement",
+            attempts=attempts,
+            next_step="Choose another position/yaw, a modest uniform scale, or another bundle; retry before individual generation.",
+        )
 
     def _editable_members(self, root_object_id):
         root = self.scene.objects[root_object_id]
         if "cached_bundle_id" not in root.metadata:
             raise ValueError("Use the root_object_id returned by place_cached_bundle")
-        members = {oid: obj for oid, obj in self.scene.objects.items()
-                   if obj.metadata.get("combo_instance_id") == root.metadata["combo_instance_id"]}
+        members = {
+            oid: obj
+            for oid, obj in self.scene.objects.items()
+            if obj.metadata.get("combo_instance_id")
+            == root.metadata["combo_instance_id"]
+        }
         if any(obj.metadata.get("nav_locked") for obj in members.values()):
-            raise ValueError("Cannot edit a bundle containing a locked navigation object")
+            raise ValueError(
+                "Cannot edit a bundle containing a locked navigation object"
+            )
         return root, members
 
     def remove_cached_bundle(self, root_object_id):
@@ -406,8 +461,16 @@ class BundlePlacement:
         # Keep copied assets: native critique checkpoints can still refer to them.
         return dict(removed_object_ids=list(members))
 
-    def revise_cached_bundle(self, root_object_id, x, y, yaw_deg,
-                             scale_factor=None, bundle_id=None, style_hint=None):
+    def revise_cached_bundle(
+        self,
+        root_object_id,
+        x,
+        y,
+        yaw_deg,
+        scale_factor=None,
+        bundle_id=None,
+        style_hint=None,
+    ):
         """Atomically replace a group at a revised pose; failed revisions restore it."""
         root, _ = self._editable_members(root_object_id)
         scene = self.scene
@@ -419,10 +482,17 @@ class BundlePlacement:
         try:
             self.remove_cached_bundle(root_object_id)
             result = self.place_cached_bundle(
-                root.metadata["cached_bundle_category"], x, y, yaw_deg,
-                style_hint=style_hint, max_attempts=1,
-                scale_factor=(root.metadata["cached_bundle_scale"]
-                              if scale_factor is None else scale_factor),
+                root.metadata["cached_bundle_category"],
+                x,
+                y,
+                yaw_deg,
+                style_hint=style_hint,
+                max_attempts=1,
+                scale_factor=(
+                    root.metadata["cached_bundle_scale"]
+                    if scale_factor is None
+                    else scale_factor
+                ),
                 bundle_id=bundle_id or root.metadata["cached_bundle_id"],
             )
             accepted = result["fit"]
@@ -439,10 +509,15 @@ class BundlePlacement:
         from agents import function_tool
 
         @function_tool(failure_error_function=None)
-        def revise_cached_bundle(root_object_id: str, x: float, y: float,
-                                 yaw_deg: float, scale_factor: float | None = None,
-                                 bundle_id: str | None = None,
-                                 style_hint: str | None = None) -> str:
+        def revise_cached_bundle(
+            root_object_id: str,
+            x: float,
+            y: float,
+            yaw_deg: float,
+            scale_factor: float | None = None,
+            bundle_id: str | None = None,
+            style_hint: str | None = None,
+        ) -> str:
             """Revise an accepted group during normal room design/critique.
 
             XY/yaw are absolute room-local pose; scale_factor is absolute relative
@@ -450,8 +525,11 @@ class BundlePlacement:
             the variant; supply another to replace it. Failure restores the old
             group; success returns new object IDs. Navigation keys stay locked.
             """
-            return json.dumps(self.revise_cached_bundle(
-                root_object_id, x, y, yaw_deg, scale_factor, bundle_id, style_hint))
+            return json.dumps(
+                self.revise_cached_bundle(
+                    root_object_id, x, y, yaw_deg, scale_factor, bundle_id, style_hint
+                )
+            )
 
         @function_tool(failure_error_function=None)
         def remove_cached_bundle(root_object_id: str) -> str:
@@ -492,8 +570,14 @@ class BundlePlacement:
             """
             return json.dumps(
                 self.place_cached_bundle(
-                    category, x, y, yaw_deg, style_hint, max_attempts,
-                    scale_factor, bundle_id,
+                    category,
+                    x,
+                    y,
+                    yaw_deg,
+                    style_hint,
+                    max_attempts,
+                    scale_factor,
+                    bundle_id,
                 )
             )
 

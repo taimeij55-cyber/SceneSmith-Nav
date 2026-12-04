@@ -5,7 +5,6 @@ import pytest
 
 from outdoor.libraries import LibraryAssets
 
-
 SETTINGS = {
     "sources": ["kenney", "quaternius"],
     "resolution": "1k",

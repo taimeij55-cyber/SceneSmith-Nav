@@ -20,9 +20,7 @@ from scenesmith.furniture_agents.tools.response_dataclasses import (
     FurnitureErrorType,
     SnapToObjectResult,
 )
-from scenesmith.utils.geometry_utils import (
-    rigid_transform_to_matrix,
-)
+from scenesmith.utils.geometry_utils import rigid_transform_to_matrix
 from scenesmith.utils.mesh_loading import (
     get_collision_vertices_world,
     load_collision_meshes_from_sdf,

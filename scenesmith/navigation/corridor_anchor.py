@@ -1,13 +1,15 @@
 """Stage 1 world-XY adapter and deterministic corridor placement (meters)."""
 
+import json
+import math
+
 from dataclasses import dataclass, field
 from itertools import product
 from pathlib import Path
-import json
-import math
 from typing import Literal
 
 import numpy as np
+
 from pydantic import BaseModel, ConfigDict
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -360,15 +362,19 @@ def _compute_detour_zones(bp, polys, keepout, segments):
             )
             yaw = (seg.yaw_deg + 90.0) % 360.0
             candidates = (
-                (0.64, 0.64),
-                (0.56, 0.56),
-                (0.48, 0.48),
-                (0.40, 0.40),
-            ) if d.pattern == "jog" else (
-                (0.76, 0.76),
-                (0.66, 0.66),
-                (0.56, 0.56),
-                (0.44, 0.44),
+                (
+                    (0.64, 0.64),
+                    (0.56, 0.56),
+                    (0.48, 0.48),
+                    (0.40, 0.40),
+                )
+                if d.pattern == "jog"
+                else (
+                    (0.76, 0.76),
+                    (0.66, 0.66),
+                    (0.56, 0.56),
+                    (0.44, 0.44),
+                )
             )
             for width_m, depth_m in candidates:
                 poly = _oriented_box(center, t, n, width_m / 2, depth_m / 2)
@@ -385,14 +391,24 @@ def _compute_detour_zones(bp, polys, keepout, segments):
             if norm > 1e-8:
                 bisector /= norm
                 t_a = np.array([-ua[1], ua[0]])
-                yaw = (math.degrees(math.atan2(-bisector[1], -bisector[0])) - 90.0) % 360.0
+                yaw = (
+                    math.degrees(math.atan2(-bisector[1], -bisector[0])) - 90.0
+                ) % 360.0
                 turn_xy = np.array(seg.start_xy)
                 for size in (0.50, 0.44, 0.38):
                     for offset in (0.75, 0.85, 0.92, 1.02, 1.15):
                         center = turn_xy + offset * bisector
                         poly = _oriented_box(center, ua, t_a, size / 2, size / 2)
-                        if room_poly.buffer(1e-8).covers(poly) and not keepout.intersects(poly):
-                            chosen = (center, prev_seg.yaw_deg % 360.0, size, size, poly)
+                        if room_poly.buffer(1e-8).covers(
+                            poly
+                        ) and not keepout.intersects(poly):
+                            chosen = (
+                                center,
+                                prev_seg.yaw_deg % 360.0,
+                                size,
+                                size,
+                                poly,
+                            )
                             break
                     if chosen is not None:
                         break
@@ -636,6 +652,7 @@ def render_corridor_preview(layout: Layout2D, plan: AnchoredNavPlan, output_png:
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     from matplotlib.patches import Polygon as Patch
 
     fig, ax = plt.subplots(figsize=(10, 8))

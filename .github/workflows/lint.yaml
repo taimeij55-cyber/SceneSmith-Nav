@@ -40,6 +40,9 @@ jobs:
             isort-version: 5.12.0
 
       - name: autoflake
-        uses: creyD/autoflake_action@master
-        with:
-            options: --remove-all-unused-imports --in-place
+        run: >-
+          uvx --from autoflake==2.3.1 autoflake
+          --check
+          --remove-all-unused-imports
+          --recursive
+          .

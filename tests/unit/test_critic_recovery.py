@@ -1,12 +1,14 @@
 """Real SDK validation/retry plus recovery of existing furniture snapshots."""
 
 import json
+
 from dataclasses import dataclass
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import pytest
+
 from agents import Agent, ModelSettings, OpenAIResponsesModel, RunConfig
 from agents.exceptions import ModelBehaviorError
 from openai import AsyncOpenAI

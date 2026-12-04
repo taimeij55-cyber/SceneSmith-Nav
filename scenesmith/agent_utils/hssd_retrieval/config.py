@@ -34,7 +34,9 @@ class HssdConfig:
         self.data_path = Path(self.data_path)
         self.preprocessed_path = Path(self.preprocessed_path)
         if self.retrieval_backend not in {"clip", "metadata"}:
-            raise ValueError(f"Unknown HSSD retrieval backend: {self.retrieval_backend}")
+            raise ValueError(
+                f"Unknown HSSD retrieval backend: {self.retrieval_backend}"
+            )
 
         if not self.data_path.exists():
             raise FileNotFoundError(f"HSSD data path does not exist: {self.data_path}")

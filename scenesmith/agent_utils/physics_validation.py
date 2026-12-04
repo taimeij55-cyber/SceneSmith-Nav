@@ -18,8 +18,11 @@ from scenesmith.agent_utils.clearance_zones import (
 from scenesmith.agent_utils.drake_utils import (
     create_drake_plant_and_scene_graph_from_scene,
 )
+from scenesmith.agent_utils.performance_cache import (
+    cache_collision_results,
+    collision_query,
+)
 from scenesmith.agent_utils.room import AgentType, ObjectType, RoomScene, UniqueID
-from scenesmith.agent_utils.performance_cache import cache_collision_results, collision_query
 
 console_logger = logging.getLogger(__name__)
 

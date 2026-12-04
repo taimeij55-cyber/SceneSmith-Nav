@@ -605,6 +605,7 @@ class SceneTools:
         obj, target = validation_result
         if self.scene.nav_constraints is not None:
             from copy import copy
+
             # Snapping mutates orientation/collision offsets before its final
             # move. Work on a copy so a rejected transaction changes nothing.
             self.scene.nav_constraints.check_mutable(obj.object_id)

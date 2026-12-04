@@ -1,11 +1,12 @@
 """List/search outdoor catalogs or import an official Kenney ZIP into the cache."""
 
 import argparse
+
 from pathlib import Path
 
 from omegaconf import OmegaConf
 
-from outdoor.libraries import LibraryAssets, PROJECT
+from outdoor.libraries import PROJECT, LibraryAssets
 
 
 def main():

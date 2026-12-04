@@ -12,9 +12,11 @@ Does not require Blender, 3D asset generation, or the problematic mesh distance 
 import argparse
 import json
 import math
+
 from pathlib import Path
 
 import numpy as np
+
 from PIL import Image
 
 
@@ -59,6 +61,7 @@ def find_directive(scene_root: Path) -> Path:
 def render_frames(args, scene_root: Path, traj_file: Path, out: Path) -> None:
     # SceneSmith's virtual-display helper handles headless GLX/VTK on Linux.
     from scenesmith.agent_utils.rendering import setup_virtual_display_if_needed
+
     setup_virtual_display_if_needed()
 
     from pydrake.geometry import (
@@ -72,19 +75,23 @@ def render_frames(args, scene_root: Path, traj_file: Path, out: Path) -> None:
     )
     from pydrake.math import RigidTransform, RotationMatrix
     from pydrake.systems.sensors import CameraInfo
+
     from scenesmith.agent_utils.drake_utils import create_plant_from_dmd
 
     payload = json.loads(traj_file.read_text(encoding="utf-8"))
     poses = payload.get("waypoints", [])
     if not poses:
         raise ValueError(f"No waypoints in {traj_file}")
-    selected = poses[::args.stride]
+    selected = poses[:: args.stride]
     if args.max_frames > 0:
-        selected = selected[:args.max_frames]
+        selected = selected[: args.max_frames]
 
     directive = find_directive(scene_root)
     print(f"Scene directive: {directive}", flush=True)
-    print(f"Trajectory: {traj_file} ({len(poses)} poses, rendering {len(selected)})", flush=True)
+    print(
+        f"Trajectory: {traj_file} ({len(poses)} poses, rendering {len(selected)})",
+        flush=True,
+    )
     builder, plant, scene_graph = create_plant_from_dmd(directive, scene_dir=scene_root)
 
     # Register a renderer once. Reuse the same static SceneGraph for every pose.
@@ -123,8 +130,12 @@ def render_frames(args, scene_root: Path, traj_file: Path, out: Path) -> None:
         X = RigidTransform(RotationMatrix(X_WC[:3, :3]), X_WC[:3, 3])
 
         # These render queries do NOT invoke ComputeSignedDistanceToPoint.
-        rgba = np.asarray(query.RenderColorImage(color_cam, world_frame_id, X).data).copy()
-        depth = np.asarray(query.RenderDepthImage(depth_cam, world_frame_id, X).data).copy()
+        rgba = np.asarray(
+            query.RenderColorImage(color_cam, world_frame_id, X).data
+        ).copy()
+        depth = np.asarray(
+            query.RenderDepthImage(depth_cam, world_frame_id, X).data
+        ).copy()
         if depth.ndim == 3 and depth.shape[-1] == 1:
             depth = depth[..., 0]
         depth = depth.astype(np.float32, copy=False)  # meters along optical +Z
@@ -135,21 +146,27 @@ def render_frames(args, scene_root: Path, traj_file: Path, out: Path) -> None:
         np.save(depth_dir / f"{stem}.npy", depth)
         # 8-bit grayscale image is only for visual inspection, NOT for training.
         gray = np.zeros_like(depth, dtype=np.uint8)
-        gray[valid] = np.clip(255.0 * (args.far - depth[valid]) /
-                              (args.far - args.near), 0, 255).astype(np.uint8)
+        gray[valid] = np.clip(
+            255.0 * (args.far - depth[valid]) / (args.far - args.near), 0, 255
+        ).astype(np.uint8)
         Image.fromarray(gray).save(preview_dir / f"{stem}.png")
 
-        exported.append({
-            "index": pose_idx,
-            "rgb": f"rgb/{stem}.png",
-            "depth_meters": f"depth/{stem}.npy",
-            "depth_preview": f"depth_preview/{stem}.png",
-            "xyz_world_m": [float(v) for v in X_WC[:3, 3]],
-            "yaw_rad": float(pose["yaw_rad"]),
-            "X_WC_optical": X_WC.tolist(),
-            "valid_depth_fraction": round(float(valid.mean()), 4),
-        })
-        print(f"[{counter}/{len(selected)}] frame {stem}, valid depth: {valid.mean():.1%}", flush=True)
+        exported.append(
+            {
+                "index": pose_idx,
+                "rgb": f"rgb/{stem}.png",
+                "depth_meters": f"depth/{stem}.npy",
+                "depth_preview": f"depth_preview/{stem}.png",
+                "xyz_world_m": [float(v) for v in X_WC[:3, 3]],
+                "yaw_rad": float(pose["yaw_rad"]),
+                "X_WC_optical": X_WC.tolist(),
+                "valid_depth_fraction": round(float(valid.mean()), 4),
+            }
+        )
+        print(
+            f"[{counter}/{len(selected)}] frame {stem}, valid depth: {valid.mean():.1%}",
+            flush=True,
+        )
 
     metadata = {
         "scene_source": str(scene_root),
@@ -176,24 +193,50 @@ def render_frames(args, scene_root: Path, traj_file: Path, out: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Render SceneSmith VLN trajectory with Drake VTK RGB+Depth")
-    parser.add_argument("--scene", required=True, type=Path, help="Path to scene_000 folder")
-    parser.add_argument("--trajectory", type=Path, help="Path to trajectory.json; default scene/vln/trajectory_000/trajectory.json")
-    parser.add_argument("--output", type=Path, help="Output directory; defaults to trajectory.json parent")
+    parser = argparse.ArgumentParser(
+        description="Render SceneSmith VLN trajectory with Drake VTK RGB+Depth"
+    )
+    parser.add_argument(
+        "--scene", required=True, type=Path, help="Path to scene_000 folder"
+    )
+    parser.add_argument(
+        "--trajectory",
+        type=Path,
+        help="Path to trajectory.json; default scene/vln/trajectory_000/trajectory.json",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Output directory; defaults to trajectory.json parent",
+    )
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--image-height", type=int, default=480)
-    parser.add_argument("--fov-y", type=float, default=75.0, help="Vertical FoV in degrees")
-    parser.add_argument("--near", type=float, default=0.1, help="Min valid depth (meters)")
-    parser.add_argument("--far", type=float, default=20.0, help="Max valid depth (meters)")
-    parser.add_argument("--stride", type=int, default=1, help="Render one pose every N waypoints")
-    parser.add_argument("--max-frames", type=int, default=0, help="0 = all poses; e.g. 3 to smoke-test")
+    parser.add_argument(
+        "--fov-y", type=float, default=75.0, help="Vertical FoV in degrees"
+    )
+    parser.add_argument(
+        "--near", type=float, default=0.1, help="Min valid depth (meters)"
+    )
+    parser.add_argument(
+        "--far", type=float, default=20.0, help="Max valid depth (meters)"
+    )
+    parser.add_argument(
+        "--stride", type=int, default=1, help="Render one pose every N waypoints"
+    )
+    parser.add_argument(
+        "--max-frames", type=int, default=0, help="0 = all poses; e.g. 3 to smoke-test"
+    )
     args = parser.parse_args()
     if args.width < 1 or args.image_height < 1 or args.stride < 1:
         parser.error("width, image-height and stride must be positive")
     if not (0 < args.fov_y < 180) or not (0 < args.near < args.far):
         parser.error("Require 0 < fov-y < 180, and 0 < near < far")
     scene_root = args.scene.expanduser().resolve()
-    traj_file = (args.trajectory or scene_root / "vln/trajectory_000/trajectory.json").expanduser().resolve()
+    traj_file = (
+        (args.trajectory or scene_root / "vln/trajectory_000/trajectory.json")
+        .expanduser()
+        .resolve()
+    )
     out = (args.output or traj_file.parent).expanduser().resolve()
     if not scene_root.is_dir():
         parser.error(f"Scene does not exist: {scene_root}")

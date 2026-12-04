@@ -891,7 +891,9 @@ class FurnitureTools:
         if self.scene.nav_constraints is None:
             result = self.asset_manager.generate_assets(request)
         else:
-            result = self.asset_manager.generate_assets(request, nav_plan=self.scene.nav_constraints.plan)
+            result = self.asset_manager.generate_assets(
+                request, nav_plan=self.scene.nav_constraints.plan
+            )
 
         # Convert successful assets to DTOs.
         generated_assets = [

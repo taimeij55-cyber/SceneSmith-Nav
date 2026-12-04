@@ -1,13 +1,15 @@
 """Reuse must preserve results and invalidate on scene/resource changes."""
 
 import threading
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
 from scenesmith.agent_utils.performance_cache import (
-    cache_collision_results, collision_query,
+    cache_collision_results,
+    collision_query,
 )
 
 
@@ -18,7 +20,8 @@ def fake_scene(tmp_path):
     (asset / "collision.obj").write_text("mesh")
     state = {"pose": [0, 0, 0], "joints": [0], "objects": ["a"]}
     scene = SimpleNamespace(
-        room_geometry=None, scene_dir=tmp_path,
+        room_geometry=None,
+        scene_dir=tmp_path,
         objects={"a": SimpleNamespace(sdf_path=asset / "object.sdf")},
         to_state_dict=lambda: state,
     )
@@ -106,27 +109,36 @@ def test_drake_reuse_invalidates_on_inclusion_or_scene_change(tmp_path, monkeypa
 
 def test_real_drake_results_match_and_rebuild_after_motion(tmp_path, monkeypatch):
     import shutil
+
     from pathlib import Path
+
     import lxml.etree as ET
+
     from pydrake.all import RigidTransform
+
     from scenesmith.agent_utils import physics_validation as physics
     from scenesmith.agent_utils.house import RoomGeometry
-    from scenesmith.agent_utils.room import RoomScene, SceneObject, ObjectType, UniqueID
+    from scenesmith.agent_utils.room import ObjectType, RoomScene, SceneObject, UniqueID
 
     fixtures = Path(__file__).parents[1] / "test_data"
     for name in ("simple_room_geometry.sdf", "simple_box.sdf"):
-        shutil.copy2(fixtures/name, tmp_path/name)
-    room_path = tmp_path/"simple_room_geometry.sdf"
+        shutil.copy2(fixtures / name, tmp_path / name)
+    room_path = tmp_path / "simple_room_geometry.sdf"
     scene = RoomScene(
         room_geometry=RoomGeometry(sdf_tree=ET.parse(room_path), sdf_path=room_path),
         scene_dir=tmp_path,
     )
     for name, x in (("a", 0.0), ("b", 0.2)):
-        scene.add_object(SceneObject(
-            object_id=UniqueID(name), object_type=ObjectType.FURNITURE,
-            name=name, description=name, transform=RigidTransform([x, 0, 0.5]),
-            sdf_path=tmp_path/"simple_box.sdf",
-        ))
+        scene.add_object(
+            SceneObject(
+                object_id=UniqueID(name),
+                object_type=ObjectType.FURNITURE,
+                name=name,
+                description=name,
+                transform=RigidTransform([x, 0, 0.5]),
+                sdf_path=tmp_path / "simple_box.sdf",
+            )
+        )
     monkeypatch.setenv("SCENESMITH_CACHE_COLLISIONS", "0")
     monkeypatch.setenv("SCENESMITH_REUSE_COLLISION_DRAKE", "0")
     expected = physics.compute_scene_collisions(scene)
@@ -138,7 +150,9 @@ def test_real_drake_results_match_and_rebuild_after_motion(tmp_path, monkeypatch
     assert physics.compute_scene_collisions(scene) == expected
     assert physics.compute_scene_collisions(scene) == expected
     # Different tolerances rerun the query, but need not rebuild the diagram.
-    assert physics.compute_scene_collisions(scene, penetration_threshold=0.002) == expected
+    assert (
+        physics.compute_scene_collisions(scene, penetration_threshold=0.002) == expected
+    )
     assert build.call_count == 1
     scene.objects[UniqueID("b")].transform = RigidTransform([3.0, 0, 0.5])
     moved = physics.compute_scene_collisions(scene)
@@ -198,9 +212,15 @@ def test_export_server_reuse_failure_cleanup_and_rollback(monkeypatch):
         rendering._cleanup_export_server()
 
 
-def test_sam3d_four_workers_preserve_order_failures_and_main_thread_registration(tmp_path):
+def test_sam3d_four_workers_preserve_order_failures_and_main_thread_registration(
+    tmp_path,
+):
     from omegaconf import OmegaConf
-    from scenesmith.agent_utils.asset_manager import AssetManager, AssetGenerationRequest
+
+    from scenesmith.agent_utils.asset_manager import (
+        AssetGenerationRequest,
+        AssetManager,
+    )
     from scenesmith.agent_utils.room import ObjectType
 
     manager = AssetManager.__new__(AssetManager)
@@ -219,21 +239,28 @@ def test_sam3d_four_workers_preserve_order_failures_and_main_thread_registration
         return kwargs["config"].name
 
     manager.sam3d_objects = SimpleNamespace(
-        settings={"parallel_workers": 4}, search=MagicMock(),
+        settings={"parallel_workers": 4},
+        search=MagicMock(),
         select=MagicMock(side_effect=select),
-        copy_to=MagicMock(return_value=("sdf", "visual", [0]*3, [1]*3, 1)),
+        copy_to=MagicMock(return_value=("sdf", "visual", [0] * 3, [1] * 3, 1)),
     )
     descriptions = ["a", "b", "bad", "c", "b"]
-    configs = [SimpleNamespace(name=f"{d}-{i}", sdf_dir=tmp_path/f"asset-{i}")
-               for i, d in enumerate(descriptions)]
+    configs = [
+        SimpleNamespace(name=f"{d}-{i}", sdf_dir=tmp_path / f"asset-{i}")
+        for i, d in enumerate(descriptions)
+    ]
     manager._create_asset_paths = MagicMock(return_value=configs)
     manager._create_scene_object = register
     manager.cfg = OmegaConf.create({"openai": {"model": "test"}})
     manager.vlm_service = MagicMock()
-    result = manager._retrieve_sam3d_objects(AssetGenerationRequest(
-        object_descriptions=descriptions, short_names=descriptions,
-        object_type=ObjectType.FURNITURE, desired_dimensions=[[1, 1, 1]]*5,
-    ))
+    result = manager._retrieve_sam3d_objects(
+        AssetGenerationRequest(
+            object_descriptions=descriptions,
+            short_names=descriptions,
+            object_type=ObjectType.FURNITURE,
+            desired_dimensions=[[1, 1, 1]] * 5,
+        )
+    )
     assert result.successful_assets == ["a-0", "b-1", "c-3", "b-4"]
     assert manager.sam3d_objects.select.call_count == 4
     assert [item.index for item in result.failed_assets] == [2]

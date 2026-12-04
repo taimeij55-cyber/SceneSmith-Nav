@@ -27,11 +27,24 @@ REVISION = "208ea6bc22d863bbc1cbaef1829b3e646600dfb6"
 PROFILES = {
     "navigation": ("chair.n.01", "dining_table.n.01", "table.n.02"),
     "indoor": (
-        "chair.n.01", "dining_table.n.01", "table.n.02", "sofa.n.01",
-        "armchair.n.01", "coffee_table.n.01", "end_table.n.01", "bookcase.n.01",
-        "cabinet.n.01", "desk.n.01", "swivel_chair.n.01", "potted_plant.n.01",
-        "floor_lamp.n.01", "tv_stand.n.01", "double_bed.n.01", "nightstand.n.01",
-        "chest_of_drawers.n.01", "television_receiver.n.01",
+        "chair.n.01",
+        "dining_table.n.01",
+        "table.n.02",
+        "sofa.n.01",
+        "armchair.n.01",
+        "coffee_table.n.01",
+        "end_table.n.01",
+        "bookcase.n.01",
+        "cabinet.n.01",
+        "desk.n.01",
+        "swivel_chair.n.01",
+        "potted_plant.n.01",
+        "floor_lamp.n.01",
+        "tv_stand.n.01",
+        "double_bed.n.01",
+        "nightstand.n.01",
+        "chest_of_drawers.n.01",
+        "television_receiver.n.01",
     ),
 }
 
@@ -81,10 +94,14 @@ def main():
             if 0 < sizes.get(f'objects/{m["id"][0]}/{m["id"]}.glb', 0) < 20 * 1024**2
         ]
         if args.profile == "indoor":
-            entries = [m for m in entries if not any(
-                word in m.get("name", "").lower()
-                for word in ("outdoor", "garden", "patio", "poolside")
-            )]
+            entries = [
+                m
+                for m in entries
+                if not any(
+                    word in m.get("name", "").lower()
+                    for word in ("outdoor", "garden", "patio", "poolside")
+                )
+            ]
         rng.shuffle(entries)
         chosen = entries[:8]
         if len(chosen) < 5:

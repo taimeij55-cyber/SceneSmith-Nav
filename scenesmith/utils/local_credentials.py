@@ -25,7 +25,11 @@ def load_deepseek_credentials(path: Path | None = None) -> None:
             "Invalid local DeepSeek credentials; run scripts/save_deepseek_key.py."
         )
     model = data.get("model")
-    if not os.environ.get("DEEPSEEK_MODEL") and isinstance(model, str) and model.strip():
+    if (
+        not os.environ.get("DEEPSEEK_MODEL")
+        and isinstance(model, str)
+        and model.strip()
+    ):
         os.environ["DEEPSEEK_MODEL"] = model.strip()
     key = data.get("api_key")
     base_url = data.get("base_url")

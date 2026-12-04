@@ -6,9 +6,11 @@ Run with the checkout's .venv Python (bpy included); the source blend is unchang
 import argparse
 import json
 import math
+
 from pathlib import Path
 
 import bpy
+
 from mathutils import Vector
 
 

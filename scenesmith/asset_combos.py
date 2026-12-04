@@ -6,23 +6,25 @@ This is an offline kit authoring workflow, not a navigation pipeline replacement
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from copy import deepcopy
 import json
 import logging
 import os
-from pathlib import Path
 import subprocess
 import sys
-import time
 import threading
+import time
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
+from pathlib import Path
 from typing import Annotated, Literal
 
 import numpy as np
+
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from scipy.spatial.transform import Rotation
 from shapely import affinity
-from shapely.geometry import MultiPoint, Polygon
+from shapely.geometry import MultiPoint
 
 PROJECT = Path(__file__).resolve().parents[1]
 Size = tuple[
@@ -141,6 +143,7 @@ class IndexedPlacementPlan(BaseModel):
 class LanguageModel:
     def __init__(self, model, log_path=None):
         from openai import OpenAI
+
         from scenesmith.utils.local_credentials import load_deepseek_credentials
 
         load_deepseek_credentials()
@@ -391,7 +394,10 @@ def fit_on_surface(
         (0.0, 90.0, 180.0, 270.0),
         key=lambda a: abs(((a - yaw_deg + 180.0) % 360.0) - 180.0),
     ):
-        if all(abs(((fallback_yaw - existing + 180.0) % 360.0) - 180.0) > 1e-3 for existing in yaw_candidates):
+        if all(
+            abs(((fallback_yaw - existing + 180.0) % 360.0) - 180.0) > 1e-3
+            for existing in yaw_candidates
+        ):
             yaw_candidates.append(fallback_yaw)
     # HSM frame is on the support surface; clearances describe room above it.
     obj_size_m = [
@@ -697,6 +703,7 @@ def place_tree(recipe, templates, layout):
 
 def _create_sam3d_library():
     import bpy  # noqa: F401 -- initialize before Drake, including in spawned workers.
+
     from scenesmith.agent_utils.sam3d_objects import Sam3DObjects
 
     library = Sam3DObjects(

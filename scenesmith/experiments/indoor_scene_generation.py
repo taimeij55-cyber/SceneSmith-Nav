@@ -27,6 +27,7 @@ from scenesmith.agent_utils.objaverse_retrieval_server import ObjaverseRetrieval
 from scenesmith.agent_utils.physical_feasibility import (
     apply_physical_feasibility_postprocessing,
 )
+from scenesmith.agent_utils.rendering import cleanup_exports_after
 from scenesmith.agent_utils.room import AgentType, ObjectType, RoomScene
 from scenesmith.agent_utils.sceneeval_exporter import (
     SceneEvalExportConfig,
@@ -45,8 +46,6 @@ from scenesmith.utils.logging import ConsoleLogger, FileLoggingContext
 from scenesmith.utils.parallel import run_parallel_isolated
 from scenesmith.utils.print_utils import bold_green, yellow
 from scenesmith.wall_agents.stateful_wall_agent import StatefulWallAgent
-
-from scenesmith.agent_utils.rendering import cleanup_exports_after
 
 console_logger = logging.getLogger(__name__)
 
@@ -1439,13 +1438,25 @@ class IndoorSceneGenerationExperiment(BaseExperiment):
         """Start HSSD for a primary source or prepared-object fallback."""
         managers = [
             self.cfg[name].asset_manager
-            for name in ("furniture_agent", "manipuland_agent", "wall_agent", "ceiling_agent")
+            for name in (
+                "furniture_agent",
+                "manipuland_agent",
+                "wall_agent",
+                "ceiling_agent",
+            )
         ]
-        users = [manager for manager in managers if (
-            manager.general_asset_source == "hssd"
-            or (manager.general_asset_source == "sam3d_objects"
-                and manager.get("sam3d_objects", {}).get("fallback_source") == "hssd")
-        )]
+        users = [
+            manager
+            for manager in managers
+            if (
+                manager.general_asset_source == "hssd"
+                or (
+                    manager.general_asset_source == "sam3d_objects"
+                    and manager.get("sam3d_objects", {}).get("fallback_source")
+                    == "hssd"
+                )
+            )
+        ]
         if not users:
             return
         server_config = self.cfg.experiment.hssd_retrieval_server

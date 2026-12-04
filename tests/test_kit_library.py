@@ -1,7 +1,9 @@
 """Asset-tree transform compatibility for cached bundle placement."""
 
 from copy import deepcopy
+
 import numpy as np
+
 from scenesmith.navigation.kit_library import transform_kit
 
 

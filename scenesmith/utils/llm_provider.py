@@ -38,5 +38,6 @@ def agent_model(model: str) -> str | OpenAIResponsesModel:
         return model
     load_deepseek_credentials()
     return OpenAIResponsesModel(
-        model=os.environ.get("DEEPSEEK_MODEL", model), openai_client=AsyncOpenAI(**llm_client_kwargs())
+        model=os.environ.get("DEEPSEEK_MODEL", model),
+        openai_client=AsyncOpenAI(**llm_client_kwargs()),
     )

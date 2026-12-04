@@ -4,21 +4,23 @@ import argparse
 import json
 import math
 import os
-from pathlib import Path
 import re
 import time
+
+from pathlib import Path
 
 from openai import OpenAI
 from pydantic import ValidationError
 
 from scenesmith.utils.local_credentials import load_deepseek_credentials
+
 from .schema import (
     NavBlueprint,
     ObstacleLevel,
     PlannerPlan,
     RobotProfile,
-    _validate_path_intersections,
     _blocker_conflict_ids,
+    _validate_path_intersections,
 )
 
 SAMPLE_INSTRUCTIONS = (
@@ -302,8 +304,7 @@ The ONLY output JSON schema is PlannerPlan:
                     f"but its detour_obstacles require at least {min_needed:g}m"
                 )
             between_doors = (
-                len(door_indices) >= 2
-                and door_indices[0] < seg_id < door_indices[-1]
+                len(door_indices) >= 2 and door_indices[0] < seg_id < door_indices[-1]
             )
             if between_doors and any(d.pattern == "jog" for d in items):
                 raise ValueError(
@@ -362,11 +363,41 @@ The ONLY output JSON schema is PlannerPlan:
                     anchor_id = len(new_segments)
                     detour_anchor_map[detour.id] = anchor_id
                     pieces = [
-                        dict(action="straight", length_m=l1, turn_angle_deg=0.0, end_blocking="none", detour_id=None),
-                        dict(action=t_out, length_m=0.0, turn_angle_deg=ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=jog_diag, turn_angle_deg=0.0, end_blocking="none", detour_id=detour.id),
-                        dict(action=t_in, length_m=0.0, turn_angle_deg=-ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=l3, turn_angle_deg=0.0, end_blocking=end_block, detour_id=None),
+                        dict(
+                            action="straight",
+                            length_m=l1,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=None,
+                        ),
+                        dict(
+                            action=t_out,
+                            length_m=0.0,
+                            turn_angle_deg=ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=jog_diag,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action=t_in,
+                            length_m=0.0,
+                            turn_angle_deg=-ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=l3,
+                            turn_angle_deg=0.0,
+                            end_blocking=end_block,
+                            detour_id=None,
+                        ),
                     ]
                 else:
                     rem = chunk_len - chicane_advance
@@ -381,15 +412,69 @@ The ONLY output JSON schema is PlannerPlan:
                     anchor_id = len(new_segments)
                     detour_anchor_map[detour.id] = anchor_id
                     pieces = [
-                        dict(action="straight", length_m=l1, turn_angle_deg=0.0, end_blocking="none", detour_id=None),
-                        dict(action=t_out, length_m=0.0, turn_angle_deg=ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=chicane_diag, turn_angle_deg=0.0, end_blocking="none", detour_id=detour.id),
-                        dict(action=t_in, length_m=0.0, turn_angle_deg=-ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=chicane_bypass, turn_angle_deg=0.0, end_blocking="none", detour_id=detour.id),
-                        dict(action=t_in, length_m=0.0, turn_angle_deg=-ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=chicane_diag, turn_angle_deg=0.0, end_blocking="none", detour_id=detour.id),
-                        dict(action=t_out, length_m=0.0, turn_angle_deg=ang, end_blocking="none", detour_id=detour.id),
-                        dict(action="straight", length_m=l3, turn_angle_deg=0.0, end_blocking=end_block, detour_id=None),
+                        dict(
+                            action="straight",
+                            length_m=l1,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=None,
+                        ),
+                        dict(
+                            action=t_out,
+                            length_m=0.0,
+                            turn_angle_deg=ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=chicane_diag,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action=t_in,
+                            length_m=0.0,
+                            turn_angle_deg=-ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=chicane_bypass,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action=t_in,
+                            length_m=0.0,
+                            turn_angle_deg=-ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=chicane_diag,
+                            turn_angle_deg=0.0,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action=t_out,
+                            length_m=0.0,
+                            turn_angle_deg=ang,
+                            end_blocking="none",
+                            detour_id=detour.id,
+                        ),
+                        dict(
+                            action="straight",
+                            length_m=l3,
+                            turn_angle_deg=0.0,
+                            end_blocking=end_block,
+                            detour_id=None,
+                        ),
                     ]
                 for p in pieces:
                     new_segments.append(

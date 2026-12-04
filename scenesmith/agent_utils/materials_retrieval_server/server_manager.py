@@ -105,7 +105,9 @@ class MaterialsRetrievalServer:
             )
 
             # Bind atomically: port=0 lets the OS select an independent endpoint.
-            self._http_server = make_server(self._host, self._port, self._app, threaded=True)
+            self._http_server = make_server(
+                self._host, self._port, self._app, threaded=True
+            )
             self._port = self._http_server.server_port
 
             # Start the processing queue.
@@ -153,8 +155,11 @@ class MaterialsRetrievalServer:
         # Own the server lifecycle directly. Modern Werkzeug no longer provides
         # request.environ["werkzeug.server.shutdown"]. An HTTP shutdown request
         # can leave the non-daemon serving thread alive after generation finishes.
-        if (self._http_server is not None and self._server_thread is not None
-                and self._server_thread.is_alive()):
+        if (
+            self._http_server is not None
+            and self._server_thread is not None
+            and self._server_thread.is_alive()
+        ):
             self._http_server.shutdown()
 
         # Wait for server thread to complete.

@@ -1,84 +1,219 @@
-from pathlib import Path
-from datetime import datetime,timedelta
-from collections import Counter
-import ast, json, re, hashlib, zipfile, xml.etree.ElementTree as ET
+import ast
+import hashlib
+import json
+import re
+import xml.etree.ElementTree as ET
+import zipfile
 
-ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'docs'
-OLD='2026-11-21/22-03-08'; NEW='2026-11-24/13-29-54'
-STAMP='%Y-%m-%d %H:%M:%S,%f'
+from collections import Counter
+from datetime import datetime, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "docs"
+OLD = "2026-11-21/22-03-08"
+NEW = "2026-11-24/13-29-54"
+STAMP = "%Y-%m-%d %H:%M:%S,%f"
+
 
 def duration(s):
-    h,m,x=s.split(':'); return int(h)*3600+int(m)*60+float(x)
+    h, m, x = s.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(x)
+
+
 def fmt(s):
-    s=round(s); return f'{s//3600:02d}:{s%3600//60:02d}:{s%60:02d}'
+    s = round(s)
+    return f"{s//3600:02d}:{s%3600//60:02d}:{s%60:02d}"
+
+
 def collect(run):
-    root=ROOT/'outputs'/run; p=root/'experiment.log'; lines=p.read_text().splitlines()
-    full=(root/'scene_000/scene.log').read_text().splitlines()
-    stages={};windows={};sources={}
-    markers=[('户型设计','House layout generated in'),('家具布置','Furniture added to room'),('墙面物体','Wall objects added to room'),('天花板物体','Ceiling objects added to room'),('小物体','Manipulands added to room')]
-    for name,marker in markers:
-        i,line=next((i,l) for i,l in enumerate(lines,1) if marker in l)
-        seconds=duration(line.rsplit(' in ',1)[1]); end=datetime.strptime(line[:23],STAMP)
-        stages[name]=seconds;windows[name]=(end-timedelta(seconds=seconds),end)
-        sources[name]={'log':str(p.relative_to(ROOT)),'line':i,'record':line}
-    i,line=next((i,l) for i,l in enumerate(lines,1) if 'Final post-processing completed' in l)
-    stages['最终物理后处理']=float(re.search(r'in ([\d.]+) seconds',line)[1])
-    sources['最终物理后处理']={'log':str(p.relative_to(ROOT)),'line':i,'record':line}
-    i,line=next((i,l) for i,l in enumerate(lines,1) if 'Scene generation completed successfully in' in l)
-    total=duration(line.rsplit(' in ',1)[1]); sources['合计']={'log':str(p.relative_to(ROOT)),'line':i,'record':line}
-    stages['衔接、阶段保存与导出等']=total-sum(stages.values())
-    waits={k:0.0 for k in stages}; pending={}; spans=[]
-    for i,line in enumerate(lines,1):
-        m=re.search(r'SAM3D Objects needs (\S+) in (\S+\.tar)',line)
-        if m: pending[m[1]]=(datetime.strptime(line[:23],STAMP),m[2],i)
-        if 'Prepared SAM3D object loaded:' in line:
-            uid=line.rsplit(' -> ',1)[-1]
+    root = ROOT / "outputs" / run
+    p = root / "experiment.log"
+    lines = p.read_text().splitlines()
+    full = (root / "scene_000/scene.log").read_text().splitlines()
+    stages = {}
+    windows = {}
+    sources = {}
+    markers = [
+        ("户型设计", "House layout generated in"),
+        ("家具布置", "Furniture added to room"),
+        ("墙面物体", "Wall objects added to room"),
+        ("天花板物体", "Ceiling objects added to room"),
+        ("小物体", "Manipulands added to room"),
+    ]
+    for name, marker in markers:
+        i, line = next((i, l) for i, l in enumerate(lines, 1) if marker in l)
+        seconds = duration(line.rsplit(" in ", 1)[1])
+        end = datetime.strptime(line[:23], STAMP)
+        stages[name] = seconds
+        windows[name] = (end - timedelta(seconds=seconds), end)
+        sources[name] = {"log": str(p.relative_to(ROOT)), "line": i, "record": line}
+    i, line = next(
+        (i, l) for i, l in enumerate(lines, 1) if "Final post-processing completed" in l
+    )
+    stages["最终物理后处理"] = float(re.search(r"in ([\d.]+) seconds", line)[1])
+    sources["最终物理后处理"] = {
+        "log": str(p.relative_to(ROOT)),
+        "line": i,
+        "record": line,
+    }
+    i, line = next(
+        (i, l)
+        for i, l in enumerate(lines, 1)
+        if "Scene generation completed successfully in" in l
+    )
+    total = duration(line.rsplit(" in ", 1)[1])
+    sources["合计"] = {"log": str(p.relative_to(ROOT)), "line": i, "record": line}
+    stages["衔接、阶段保存与导出等"] = total - sum(stages.values())
+    waits = {k: 0.0 for k in stages}
+    pending = {}
+    spans = []
+    for i, line in enumerate(lines, 1):
+        m = re.search(r"SAM3D Objects needs (\S+) in (\S+\.tar)", line)
+        if m:
+            pending[m[1]] = (datetime.strptime(line[:23], STAMP), m[2], i)
+        if "Prepared SAM3D object loaded:" in line:
+            uid = line.rsplit(" -> ", 1)[-1]
             if uid in pending:
-                start,shard,source_line=pending.pop(uid);end=datetime.strptime(line[:23],STAMP)
-                seconds=(end-start).total_seconds()
-                if seconds>60:
-                    name=next(n for n in ['家具布置','墙面物体','天花板物体','小物体'] if windows[n][0]<=start<=windows[n][1])
-                    waits[name]+=seconds
-                    spans.append(dict(asset=uid,shard=shard,start=str(start),end=str(end),seconds=seconds,stage=name,start_line=source_line,end_line=i))
-    api={}
-    for name,(a,b) in windows.items():
-        api[name]=sum('HTTP Request: POST https://api.deepseek.com' in l and '200 OK' in l and a<=datetime.strptime(l[:23],STAMP)<=b for l in full)
-    state_path=next(root.glob('scene_000/room_*/scene_states/final_scene/scene_state.json'))
-    state=json.loads(state_path.read_text())
-    result=dict(run=run,stages_seconds=stages,download_estimates_seconds=waits,total_seconds=total,api_success_by_stage=api,api_success_scene_log=sum('HTTP Request: POST https://api.deepseek.com' in l and '200 OK' in l for l in full),api_success_experiment_log=sum('HTTP Request: POST https://api.deepseek.com' in l and '200 OK' in l for l in lines),sources=sources,download_intervals=spans,counts=dict(Counter(o['object_type'] for o in state['objects'].values())),object_count=len(state['objects']),collision_compute_count=len(re.findall(r'Computed scene collisions in ([\d.]+) seconds','\n'.join(lines))),collision_compute_seconds=sum(float(x) for x in re.findall(r'Computed scene collisions in ([\d.]+) seconds','\n'.join(lines))),collision_reuse=sum('Reusing collision results' in l for l in lines),drake_reuse=sum('Reusing Drake collision diagram' in l for l in lines),blender_reuse=sum('Reusing Blender export server' in l for l in lines),batch4=sum('SAM3D batch retrieval used 4 workers' in l for l in lines),windows={k:[str(a),str(b)] for k,(a,b) in windows.items()})
+                start, shard, source_line = pending.pop(uid)
+                end = datetime.strptime(line[:23], STAMP)
+                seconds = (end - start).total_seconds()
+                if seconds > 60:
+                    name = next(
+                        n
+                        for n in ["家具布置", "墙面物体", "天花板物体", "小物体"]
+                        if windows[n][0] <= start <= windows[n][1]
+                    )
+                    waits[name] += seconds
+                    spans.append(
+                        dict(
+                            asset=uid,
+                            shard=shard,
+                            start=str(start),
+                            end=str(end),
+                            seconds=seconds,
+                            stage=name,
+                            start_line=source_line,
+                            end_line=i,
+                        )
+                    )
+    api = {}
+    for name, (a, b) in windows.items():
+        api[name] = sum(
+            "HTTP Request: POST https://api.deepseek.com" in l
+            and "200 OK" in l
+            and a <= datetime.strptime(l[:23], STAMP) <= b
+            for l in full
+        )
+    state_path = next(
+        root.glob("scene_000/room_*/scene_states/final_scene/scene_state.json")
+    )
+    state = json.loads(state_path.read_text())
+    result = dict(
+        run=run,
+        stages_seconds=stages,
+        download_estimates_seconds=waits,
+        total_seconds=total,
+        api_success_by_stage=api,
+        api_success_scene_log=sum(
+            "HTTP Request: POST https://api.deepseek.com" in l and "200 OK" in l
+            for l in full
+        ),
+        api_success_experiment_log=sum(
+            "HTTP Request: POST https://api.deepseek.com" in l and "200 OK" in l
+            for l in lines
+        ),
+        sources=sources,
+        download_intervals=spans,
+        counts=dict(Counter(o["object_type"] for o in state["objects"].values())),
+        object_count=len(state["objects"]),
+        collision_compute_count=len(
+            re.findall(
+                r"Computed scene collisions in ([\d.]+) seconds", "\n".join(lines)
+            )
+        ),
+        collision_compute_seconds=sum(
+            float(x)
+            for x in re.findall(
+                r"Computed scene collisions in ([\d.]+) seconds", "\n".join(lines)
+            )
+        ),
+        collision_reuse=sum("Reusing collision results" in l for l in lines),
+        drake_reuse=sum("Reusing Drake collision diagram" in l for l in lines),
+        blender_reuse=sum("Reusing Blender export server" in l for l in lines),
+        batch4=sum("SAM3D batch retrieval used 4 workers" in l for l in lines),
+        windows={k: [str(a), str(b)] for k, (a, b) in windows.items()},
+    )
     return result
-old,new=collect(OLD),collect(NEW)
-index={}; referenced={}
 
-def F(file,qual):
-    p=ROOT/file
+
+old, new = collect(OLD), collect(NEW)
+index = {}
+referenced = {}
+
+
+def F(file, qual):
+    p = ROOT / file
     if file not in index:
-        mapping={}
-        def walk(node,prefix=''):
-            for child in getattr(node,'body',[]):
-                if isinstance(child,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef)):
-                    key=prefix+child.name;mapping[key]=child.lineno;walk(child,key+'.')
-        walk(ast.parse(p.read_text()));index[file]=mapping
-    assert qual in index[file],(file,qual)
-    key=(file,qual)
-    if key not in referenced: referenced[key]=f'S{len(referenced)+1:02d}'
-    return f'`{qual}()`〔{referenced[key]}〕'
-E='scenesmith/experiments/indoor_scene_generation.py'; B='scenesmith/agent_utils/base_stateful_agent.py'; A='scenesmith/agent_utils/asset_manager.py'; S='scenesmith/agent_utils/sam3d_objects.py'; R='scenesmith/agent_utils/rendering.py'; P='scenesmith/agent_utils/physical_feasibility.py'; C='scenesmith/agent_utils/performance_cache.py'; HOUSE='scenesmith/agent_utils/house.py'; ROOM='scenesmith/agent_utils/room.py'
+        mapping = {}
 
-stage_rows=[];compare=[];api_rows=[]
-for name,sec in new['stages_seconds'].items():
-    win=new['windows'].get(name)
-    interval=(win[0][11:19]+'—'+win[1][11:19]) if win else ('14:29:05—14:38:49' if name=='最终物理后处理' else '分散在阶段之间及最后导出')
-    stage_rows.append(f'| {name} | {interval} | {fmt(sec)} | {sec/new["total_seconds"]*100:.1f}% |')
-    baseline=old['stages_seconds'][name]-old['download_estimates_seconds'][name]
-    change=(baseline-sec)/baseline*100
-    compare.append(f'| {name} | {fmt(old["stages_seconds"][name])} | {fmt(baseline)} | {fmt(sec)} | {"缩短" if change>=0 else "增加"} {abs(change):.1f}% |')
-for name in new['api_success_by_stage']:
-    api_rows.append(f'| {name} | {old["api_success_by_stage"][name]} | {new["api_success_by_stage"][name]} |')
-net_old=old['total_seconds']-sum(old['download_estimates_seconds'].values())
-counts_table='\n'.join(f'| {name} | {n} |' for name,n in new['counts'].items())
-md=f'''# SceneSmith 当前室内生成全流程说明
+        def walk(node, prefix=""):
+            for child in getattr(node, "body", []):
+                if isinstance(
+                    child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
+                    key = prefix + child.name
+                    mapping[key] = child.lineno
+                    walk(child, key + ".")
+
+        walk(ast.parse(p.read_text()))
+        index[file] = mapping
+    assert qual in index[file], (file, qual)
+    key = (file, qual)
+    if key not in referenced:
+        referenced[key] = f"S{len(referenced)+1:02d}"
+    return f"`{qual}()`〔{referenced[key]}〕"
+
+
+E = "scenesmith/experiments/indoor_scene_generation.py"
+B = "scenesmith/agent_utils/base_stateful_agent.py"
+A = "scenesmith/agent_utils/asset_manager.py"
+S = "scenesmith/agent_utils/sam3d_objects.py"
+R = "scenesmith/agent_utils/rendering.py"
+P = "scenesmith/agent_utils/physical_feasibility.py"
+C = "scenesmith/agent_utils/performance_cache.py"
+HOUSE = "scenesmith/agent_utils/house.py"
+ROOM = "scenesmith/agent_utils/room.py"
+
+stage_rows = []
+compare = []
+api_rows = []
+for name, sec in new["stages_seconds"].items():
+    win = new["windows"].get(name)
+    interval = (
+        (win[0][11:19] + "—" + win[1][11:19])
+        if win
+        else (
+            "14:29:05—14:38:49"
+            if name == "最终物理后处理"
+            else "分散在阶段之间及最后导出"
+        )
+    )
+    stage_rows.append(
+        f'| {name} | {interval} | {fmt(sec)} | {sec/new["total_seconds"]*100:.1f}% |'
+    )
+    baseline = old["stages_seconds"][name] - old["download_estimates_seconds"][name]
+    change = (baseline - sec) / baseline * 100
+    compare.append(
+        f'| {name} | {fmt(old["stages_seconds"][name])} | {fmt(baseline)} | {fmt(sec)} | {"缩短" if change>=0 else "增加"} {abs(change):.1f}% |'
+    )
+for name in new["api_success_by_stage"]:
+    api_rows.append(
+        f'| {name} | {old["api_success_by_stage"][name]} | {new["api_success_by_stage"][name]} |'
+    )
+net_old = old["total_seconds"] - sum(old["download_estimates_seconds"].values())
+counts_table = "\n".join(f"| {name} | {n} |" for name, n in new["counts"].items())
+md = f"""# SceneSmith 当前室内生成全流程说明
 
 版本日期：2026-11-25。范围：本工作区当前的 SAM3D Objects 成品库餐厅流程。交付形式：Markdown 与 Word，正文内容一致。
 
@@ -570,164 +705,415 @@ outputs/2026-11-24/13-29-54/
 
 | 记录 | 日志文件 | 行号 |
 |---|---|---|
-'''
-for label,source in new['sources'].items():
-    md+=f'| 本次：{label} | `{source["log"]}` | {source["line"]} |\n'
-md+='\n### 18.2 函数与源码位置\n\n| 编号 | 函数或方法 | 源码与行号 |\n|---|---|---|\n'
-for (file,qual),ref in referenced.items():
-    md+=f'| {ref} | `{qual}()` | [{file}](../{file})，第 {index[file][qual]} 行 |\n'
-md+='\n上述链接从项目 docs 目录出发。Word 阅读者若已将文档下载到其他机器，可根据文件路径与函数名在项目中检索。\n'
+"""
+for label, source in new["sources"].items():
+    md += f'| 本次：{label} | `{source["log"]}` | {source["line"]} |\n'
+md += "\n### 18.2 函数与源码位置\n\n| 编号 | 函数或方法 | 源码与行号 |\n|---|---|---|\n"
+for (file, qual), ref in referenced.items():
+    md += f"| {ref} | `{qual}()` | [{file}](../{file})，第 {index[file][qual]} 行 |\n"
+md += "\n上述链接从项目 docs 目录出发。Word 阅读者若已将文档下载到其他机器，可根据文件路径与函数名在项目中检索。\n"
 OUT.mkdir(exist_ok=True)
-(OUT/'scene_generation_workflow_zh.md').write_text(md)
-evidence={'document_date':'2026-11-25','scope':'SAM3D Objects prepared asset restaurant workflow','old':old,'new':new,'functions':[dict(reference=ref,file=f,function=q,line=index[f][q]) for (f,q),ref in referenced.items()],'source_sha256':{f:hashlib.sha256((ROOT/f).read_bytes()).hexdigest() for f in index}}
-(OUT/'scene_generation_workflow_evidence.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2))
-print('MARKDOWN',len(md),'chars; function references',len(referenced))
+(OUT / "scene_generation_workflow_zh.md").write_text(md)
+evidence = {
+    "document_date": "2026-11-25",
+    "scope": "SAM3D Objects prepared asset restaurant workflow",
+    "old": old,
+    "new": new,
+    "functions": [
+        dict(reference=ref, file=f, function=q, line=index[f][q])
+        for (f, q), ref in referenced.items()
+    ],
+    "source_sha256": {
+        f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in index
+    },
+}
+(OUT / "scene_generation_workflow_evidence.json").write_text(
+    json.dumps(evidence, ensure_ascii=False, indent=2)
+)
+print("MARKDOWN", len(md), "chars; function references", len(referenced))
 
 # Word export using standard OOXML, without changing the project's dependencies.
-W='http://schemas.openxmlformats.org/wordprocessingml/2006/main'
-REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
-PKG='http://schemas.openxmlformats.org/package/2006/relationships'
-CT='http://schemas.openxmlformats.org/package/2006/content-types'
-ET.register_namespace('w',W); ET.register_namespace('r',REL)
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
+CT = "http://schemas.openxmlformats.org/package/2006/content-types"
+ET.register_namespace("w", W)
+ET.register_namespace("r", REL)
 
-def we(name,attrs=None):
-    return ET.Element('{'+W+'}'+name,{'{'+W+'}'+k:str(v) for k,v in (attrs or {}).items()})
-def add(parent,name,attrs=None):
-    e=we(name,attrs);parent.append(e);return e
 
-doc=we('document'); body=add(doc,'body')
-rels=ET.Element('{'+PKG+'}Relationships')
-for rid,target,typ in [('rIdStyles','styles.xml','styles'),('rIdNumbering','numbering.xml','numbering'),('rIdSettings','settings.xml','settings'),('rIdHeader','header1.xml','header'),('rIdFooter','footer1.xml','footer')]:
-    ET.SubElement(rels,'{'+PKG+'}Relationship',{'Id':rid,'Type':REL+'/'+typ,'Target':target})
-link_targets={}; extracted_blocks=[]
+def we(name, attrs=None):
+    return ET.Element(
+        "{" + W + "}" + name,
+        {"{" + W + "}" + k: str(v) for k, v in (attrs or {}).items()},
+    )
 
-def text_run(parent,text,bold=False,code=False):
-    r=add(parent,'r')
+
+def add(parent, name, attrs=None):
+    e = we(name, attrs)
+    parent.append(e)
+    return e
+
+
+doc = we("document")
+body = add(doc, "body")
+rels = ET.Element("{" + PKG + "}Relationships")
+for rid, target, typ in [
+    ("rIdStyles", "styles.xml", "styles"),
+    ("rIdNumbering", "numbering.xml", "numbering"),
+    ("rIdSettings", "settings.xml", "settings"),
+    ("rIdHeader", "header1.xml", "header"),
+    ("rIdFooter", "footer1.xml", "footer"),
+]:
+    ET.SubElement(
+        rels,
+        "{" + PKG + "}Relationship",
+        {"Id": rid, "Type": REL + "/" + typ, "Target": target},
+    )
+link_targets = {}
+extracted_blocks = []
+
+
+def text_run(parent, text, bold=False, code=False):
+    r = add(parent, "r")
     if bold or code:
-        rp=add(r,'rPr')
-        if bold:add(rp,'b')
+        rp = add(r, "rPr")
+        if bold:
+            add(rp, "b")
         if code:
-            add(rp,'rFonts',{'ascii':'Consolas','hAnsi':'Consolas','eastAsia':'等线'})
-            add(rp,'sz',{'val':18})
-            add(rp,'shd',{'fill':'F1F5F9','val':'clear'})
-    for j,part in enumerate(text.split('\n')):
-        if j:add(r,'br')
-        t=add(r,'t');t.set('{http://www.w3.org/XML/1998/namespace}space','preserve');t.text=part
+            add(
+                rp,
+                "rFonts",
+                {"ascii": "Consolas", "hAnsi": "Consolas", "eastAsia": "等线"},
+            )
+            add(rp, "sz", {"val": 18})
+            add(rp, "shd", {"fill": "F1F5F9", "val": "clear"})
+    for j, part in enumerate(text.split("\n")):
+        if j:
+            add(r, "br")
+        t = add(r, "t")
+        t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+        t.text = part
     return r
 
-inline_pattern=re.compile(r'(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))')
-def inline(parent,text):
-    for token in inline_pattern.split(text):
-        if not token:continue
-        if token.startswith('`') and token.endswith('`'):text_run(parent,token[1:-1],code=True)
-        elif token.startswith('**') and token.endswith('**'):text_run(parent,token[2:-2],bold=True)
-        elif token.startswith('[') and '](' in token:
-            label,target=re.match(r'\[([^\]]+)\]\(([^)]+)\)',token).groups()
-            if target not in link_targets:
-                rid='rIdLink'+str(len(link_targets)+1);link_targets[target]=rid
-                ET.SubElement(rels,'{'+PKG+'}Relationship',{'Id':rid,'Type':REL+'/hyperlink','Target':target,'TargetMode':'External'})
-            h=add(parent,'hyperlink');h.set('{'+REL+'}id',link_targets[target]);r=text_run(h,label)
-            rp=we('rPr');r.insert(0,rp);add(rp,'color',{'val':'2563EB'});add(rp,'u',{'val':'single'})
-        else:text_run(parent,token)
 
-def paragraph(text='',style=None,bullet=False,parent=body):
-    p=add(parent,'p');pp=add(p,'pPr')
-    if style:add(pp,'pStyle',{'val':style})
+inline_pattern = re.compile(r"(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))")
+
+
+def inline(parent, text):
+    for token in inline_pattern.split(text):
+        if not token:
+            continue
+        if token.startswith("`") and token.endswith("`"):
+            text_run(parent, token[1:-1], code=True)
+        elif token.startswith("**") and token.endswith("**"):
+            text_run(parent, token[2:-2], bold=True)
+        elif token.startswith("[") and "](" in token:
+            label, target = re.match(r"\[([^\]]+)\]\(([^)]+)\)", token).groups()
+            if target not in link_targets:
+                rid = "rIdLink" + str(len(link_targets) + 1)
+                link_targets[target] = rid
+                ET.SubElement(
+                    rels,
+                    "{" + PKG + "}Relationship",
+                    {
+                        "Id": rid,
+                        "Type": REL + "/hyperlink",
+                        "Target": target,
+                        "TargetMode": "External",
+                    },
+                )
+            h = add(parent, "hyperlink")
+            h.set("{" + REL + "}id", link_targets[target])
+            r = text_run(h, label)
+            rp = we("rPr")
+            r.insert(0, rp)
+            add(rp, "color", {"val": "2563EB"})
+            add(rp, "u", {"val": "single"})
+        else:
+            text_run(parent, token)
+
+
+def paragraph(text="", style=None, bullet=False, parent=body):
+    p = add(parent, "p")
+    pp = add(p, "pPr")
+    if style:
+        add(pp, "pStyle", {"val": style})
     if bullet:
-        np=add(pp,'numPr');add(np,'ilvl',{'val':0});add(np,'numId',{'val':1})
-    inline(p,text)
+        np = add(pp, "numPr")
+        add(np, "ilvl", {"val": 0})
+        add(np, "numId", {"val": 1})
+    inline(p, text)
     return p
 
+
 def table(rows):
-    tbl=add(body,'tbl');pr=add(tbl,'tblPr');add(pr,'tblStyle',{'val':'ReportTable'});add(pr,'tblW',{'w':10000,'type':'dxa'});add(pr,'tblLayout',{'type':'fixed'})
-    n=len(rows[0]);widths=[10000//n]*n
-    if n==3 and rows[0][0]=='编号':widths=[650,4300,5050]
-    elif n==3 and rows[0][0]=='记录':widths=[1800,7200,1000]
-    elif n==2:widths=[3000,7000]
-    elif n==4:widths=[2100,3500,2200,2200]
-    grid=add(tbl,'tblGrid')
-    for width in widths:add(grid,'gridCol',{'w':width})
-    for i,row in enumerate(rows):
-        tr=add(tbl,'tr');trpr=add(tr,'trPr')
-        if i==0:add(trpr,'tblHeader')
-        add(trpr,'cantSplit')
-        for j,cell in enumerate(row):
-            tc=add(tr,'tc');tcp=add(tc,'tcPr');add(tcp,'tcW',{'w':widths[j],'type':'dxa'});add(tcp,'vAlign',{'val':'top'})
-            if i==0:add(tcp,'shd',{'val':'clear','fill':'DCE8F5'})
-            elif i%2==0:add(tcp,'shd',{'val':'clear','fill':'F7F9FC'})
-            paragraph(cell,'TableHeader' if i==0 else 'TableText',parent=tc)
-    paragraph('')
+    tbl = add(body, "tbl")
+    pr = add(tbl, "tblPr")
+    add(pr, "tblStyle", {"val": "ReportTable"})
+    add(pr, "tblW", {"w": 10000, "type": "dxa"})
+    add(pr, "tblLayout", {"type": "fixed"})
+    n = len(rows[0])
+    widths = [10000 // n] * n
+    if n == 3 and rows[0][0] == "编号":
+        widths = [650, 4300, 5050]
+    elif n == 3 and rows[0][0] == "记录":
+        widths = [1800, 7200, 1000]
+    elif n == 2:
+        widths = [3000, 7000]
+    elif n == 4:
+        widths = [2100, 3500, 2200, 2200]
+    grid = add(tbl, "tblGrid")
+    for width in widths:
+        add(grid, "gridCol", {"w": width})
+    for i, row in enumerate(rows):
+        tr = add(tbl, "tr")
+        trpr = add(tr, "trPr")
+        if i == 0:
+            add(trpr, "tblHeader")
+        add(trpr, "cantSplit")
+        for j, cell in enumerate(row):
+            tc = add(tr, "tc")
+            tcp = add(tc, "tcPr")
+            add(tcp, "tcW", {"w": widths[j], "type": "dxa"})
+            add(tcp, "vAlign", {"val": "top"})
+            if i == 0:
+                add(tcp, "shd", {"val": "clear", "fill": "DCE8F5"})
+            elif i % 2 == 0:
+                add(tcp, "shd", {"val": "clear", "fill": "F7F9FC"})
+            paragraph(cell, "TableHeader" if i == 0 else "TableText", parent=tc)
+    paragraph("")
 
-lines=md.splitlines();i=0
-while i<len(lines):
-    line=lines[i]
-    if not line.strip():i+=1;continue
-    if line.startswith('```'):
-        i+=1;block=[]
-        while i<len(lines) and not lines[i].startswith('```'):block.append(lines[i]);i+=1
+
+lines = md.splitlines()
+i = 0
+while i < len(lines):
+    line = lines[i]
+    if not line.strip():
+        i += 1
+        continue
+    if line.startswith("```"):
+        i += 1
+        block = []
+        while i < len(lines) and not lines[i].startswith("```"):
+            block.append(lines[i])
+            i += 1
         # Each line is a paragraph so long code/flow blocks paginate naturally.
-        for value in block:paragraph(value or ' ','Code')
-        i+=1;continue
-    if line.startswith('|'):
-        rows=[]
-        while i<len(lines) and lines[i].startswith('|'):
-            cells=[x.strip() for x in lines[i].strip().strip('|').split('|')]
-            if not all(re.fullmatch(r':?-+:?',x.replace(' ','')) for x in cells):rows.append(cells)
-            i+=1
-        assert all(len(row)==len(rows[0]) for row in rows)
-        table(rows);continue
-    m=re.match(r'^(#{1,4}) (.+)$',line)
+        for value in block:
+            paragraph(value or " ", "Code")
+        i += 1
+        continue
+    if line.startswith("|"):
+        rows = []
+        while i < len(lines) and lines[i].startswith("|"):
+            cells = [x.strip() for x in lines[i].strip().strip("|").split("|")]
+            if not all(re.fullmatch(r":?-+:?", x.replace(" ", "")) for x in cells):
+                rows.append(cells)
+            i += 1
+        assert all(len(row) == len(rows[0]) for row in rows)
+        table(rows)
+        continue
+    m = re.match(r"^(#{1,4}) (.+)$", line)
     if m:
-        level=len(m[1]);paragraph(m[2],'Title' if level==1 else f'Heading{level-1}')
-    elif line.startswith('> '):paragraph(line[2:],'Quote')
-    elif line.startswith('- '):paragraph(line[2:],bullet=True)
-    else:paragraph(line)
-    i+=1
+        level = len(m[1])
+        paragraph(m[2], "Title" if level == 1 else f"Heading{level-1}")
+    elif line.startswith("> "):
+        paragraph(line[2:], "Quote")
+    elif line.startswith("- "):
+        paragraph(line[2:], bullet=True)
+    else:
+        paragraph(line)
+    i += 1
 
-sect=add(body,'sectPr')
-for kind,rid in [('headerReference','rIdHeader'),('footerReference','rIdFooter')]:
-    e=add(sect,kind,{'type':'default'});e.set('{'+REL+'}id',rid)
-add(sect,'pgSz',{'w':11906,'h':16838});add(sect,'pgMar',{'top':1000,'right':900,'bottom':1000,'left':900,'header':450,'footer':450,'gutter':0})
+sect = add(body, "sectPr")
+for kind, rid in [("headerReference", "rIdHeader"), ("footerReference", "rIdFooter")]:
+    e = add(sect, kind, {"type": "default"})
+    e.set("{" + REL + "}id", rid)
+add(sect, "pgSz", {"w": 11906, "h": 16838})
+add(
+    sect,
+    "pgMar",
+    {
+        "top": 1000,
+        "right": 900,
+        "bottom": 1000,
+        "left": 900,
+        "header": 450,
+        "footer": 450,
+        "gutter": 0,
+    },
+)
 
-styles=we('styles');defaults=add(styles,'docDefaults');rp=add(add(defaults,'rPrDefault'),'rPr');add(rp,'rFonts',{'ascii':'Calibri','hAnsi':'Calibri','eastAsia':'等线'});add(rp,'sz',{'val':22});add(rp,'lang',{'val':'zh-CN','eastAsia':'zh-CN'})
-pp=add(add(defaults,'pPrDefault'),'pPr');add(pp,'spacing',{'after':100,'line':300,'lineRule':'auto'});add(pp,'widowControl')
-for name,label,size,color in [('Normal','正文',22,'253043'),('Title','标题',36,'17365D'),('Heading1','标题 1',29,'17365D'),('Heading2','标题 2',25,'245A81'),('Heading3','标题 3',23,'245A81'),('TableText','表格正文',18,'253043'),('TableHeader','表格表头',18,'17365D'),('Code','代码与流程',18,'334155'),('Quote','引用',21,'475569')]:
-    st=add(styles,'style',{'type':'paragraph','styleId':name});add(st,'name',{'val':label})
-    if name!='Normal':add(st,'basedOn',{'val':'Normal'})
-    pp=add(st,'pPr');r=add(st,'rPr');add(r,'sz',{'val':size});add(r,'color',{'val':color})
-    if name in ['Title','Heading1','Heading2','Heading3','TableHeader']:add(r,'b')
-    if name.startswith('Heading'):
-        add(pp,'keepNext');add(pp,'outlineLvl',{'val':int(name[-1])-1});add(pp,'spacing',{'before':220,'after':120})
-    if name=='Title':add(pp,'spacing',{'before':120,'after':260})
-    if name.startswith('Table'):add(pp,'spacing',{'after':45,'line':250,'lineRule':'auto'})
-    if name=='Code':
-        add(r,'rFonts',{'ascii':'Consolas','hAnsi':'Consolas','eastAsia':'等线'});add(pp,'shd',{'fill':'F1F5F9','val':'clear'});add(pp,'spacing',{'after':0,'line':240,'lineRule':'auto'})
-    if name=='Quote':add(pp,'ind',{'left':240});add(pp,'shd',{'fill':'F7F9FC','val':'clear'})
-st=add(styles,'style',{'type':'table','styleId':'ReportTable'});add(st,'name',{'val':'报告表格'});tp=add(st,'tblPr');borders=add(tp,'tblBorders')
-for side in ['top','left','bottom','right','insideH','insideV']:add(borders,side,{'val':'single','sz':4,'color':'D5DDE8'})
-margins=add(tp,'tblCellMar')
-for side in ['top','left','bottom','right']:add(margins,side,{'w':75,'type':'dxa'})
+styles = we("styles")
+defaults = add(styles, "docDefaults")
+rp = add(add(defaults, "rPrDefault"), "rPr")
+add(rp, "rFonts", {"ascii": "Calibri", "hAnsi": "Calibri", "eastAsia": "等线"})
+add(rp, "sz", {"val": 22})
+add(rp, "lang", {"val": "zh-CN", "eastAsia": "zh-CN"})
+pp = add(add(defaults, "pPrDefault"), "pPr")
+add(pp, "spacing", {"after": 100, "line": 300, "lineRule": "auto"})
+add(pp, "widowControl")
+for name, label, size, color in [
+    ("Normal", "正文", 22, "253043"),
+    ("Title", "标题", 36, "17365D"),
+    ("Heading1", "标题 1", 29, "17365D"),
+    ("Heading2", "标题 2", 25, "245A81"),
+    ("Heading3", "标题 3", 23, "245A81"),
+    ("TableText", "表格正文", 18, "253043"),
+    ("TableHeader", "表格表头", 18, "17365D"),
+    ("Code", "代码与流程", 18, "334155"),
+    ("Quote", "引用", 21, "475569"),
+]:
+    st = add(styles, "style", {"type": "paragraph", "styleId": name})
+    add(st, "name", {"val": label})
+    if name != "Normal":
+        add(st, "basedOn", {"val": "Normal"})
+    pp = add(st, "pPr")
+    r = add(st, "rPr")
+    add(r, "sz", {"val": size})
+    add(r, "color", {"val": color})
+    if name in ["Title", "Heading1", "Heading2", "Heading3", "TableHeader"]:
+        add(r, "b")
+    if name.startswith("Heading"):
+        add(pp, "keepNext")
+        add(pp, "outlineLvl", {"val": int(name[-1]) - 1})
+        add(pp, "spacing", {"before": 220, "after": 120})
+    if name == "Title":
+        add(pp, "spacing", {"before": 120, "after": 260})
+    if name.startswith("Table"):
+        add(pp, "spacing", {"after": 45, "line": 250, "lineRule": "auto"})
+    if name == "Code":
+        add(r, "rFonts", {"ascii": "Consolas", "hAnsi": "Consolas", "eastAsia": "等线"})
+        add(pp, "shd", {"fill": "F1F5F9", "val": "clear"})
+        add(pp, "spacing", {"after": 0, "line": 240, "lineRule": "auto"})
+    if name == "Quote":
+        add(pp, "ind", {"left": 240})
+        add(pp, "shd", {"fill": "F7F9FC", "val": "clear"})
+st = add(styles, "style", {"type": "table", "styleId": "ReportTable"})
+add(st, "name", {"val": "报告表格"})
+tp = add(st, "tblPr")
+borders = add(tp, "tblBorders")
+for side in ["top", "left", "bottom", "right", "insideH", "insideV"]:
+    add(borders, side, {"val": "single", "sz": 4, "color": "D5DDE8"})
+margins = add(tp, "tblCellMar")
+for side in ["top", "left", "bottom", "right"]:
+    add(margins, side, {"w": 75, "type": "dxa"})
 
-numbering=we('numbering');abstract=add(numbering,'abstractNum',{'abstractNumId':0});lvl=add(abstract,'lvl',{'ilvl':0});add(lvl,'start',{'val':1});add(lvl,'numFmt',{'val':'bullet'});add(lvl,'lvlText',{'val':'•'});add(lvl,'lvlJc',{'val':'left'});pp=add(lvl,'pPr');add(pp,'ind',{'left':320,'hanging':220});num=add(numbering,'num',{'numId':1});add(num,'abstractNumId',{'val':0})
-settings=we('settings');add(settings,'updateFields',{'val':'true'});add(settings,'defaultTabStop',{'val':420})
-header=we('hdr');paragraph('SceneSmith｜室内生成流程与餐厅运行分析','TableText',parent=header)
-footer=we('ftr');p=paragraph('2026-11-25  ·  第 ','TableText',parent=footer);fld=add(p,'fldSimple');fld.set('{'+W+'}instr','PAGE');text_run(fld,'1');text_run(p,' 页')
+numbering = we("numbering")
+abstract = add(numbering, "abstractNum", {"abstractNumId": 0})
+lvl = add(abstract, "lvl", {"ilvl": 0})
+add(lvl, "start", {"val": 1})
+add(lvl, "numFmt", {"val": "bullet"})
+add(lvl, "lvlText", {"val": "•"})
+add(lvl, "lvlJc", {"val": "left"})
+pp = add(lvl, "pPr")
+add(pp, "ind", {"left": 320, "hanging": 220})
+num = add(numbering, "num", {"numId": 1})
+add(num, "abstractNumId", {"val": 0})
+settings = we("settings")
+add(settings, "updateFields", {"val": "true"})
+add(settings, "defaultTabStop", {"val": 420})
+header = we("hdr")
+paragraph("SceneSmith｜室内生成流程与餐厅运行分析", "TableText", parent=header)
+footer = we("ftr")
+p = paragraph("2026-11-25  ·  第 ", "TableText", parent=footer)
+fld = add(p, "fldSimple")
+fld.set("{" + W + "}instr", "PAGE")
+text_run(fld, "1")
+text_run(p, " 页")
 
-content=ET.Element('{'+CT+'}Types')
-for ext,typ in [('rels','application/vnd.openxmlformats-package.relationships+xml'),('xml','application/xml')]:ET.SubElement(content,'{'+CT+'}Default',{'Extension':ext,'ContentType':typ})
-for part,typ in [('document','document.main'),('styles','styles'),('numbering','numbering'),('settings','settings'),('header1','header'),('footer1','footer')]:
-    ET.SubElement(content,'{'+CT+'}Override',{'PartName':f'/word/{part}.xml','ContentType':f'application/vnd.openxmlformats-officedocument.wordprocessingml.{typ}+xml'})
-ET.SubElement(content,'{'+CT+'}Override',{'PartName':'/docProps/core.xml','ContentType':'application/vnd.openxmlformats-package.core-properties+xml'})
-ET.SubElement(content,'{'+CT+'}Override',{'PartName':'/docProps/app.xml','ContentType':'application/vnd.openxmlformats-officedocument.extended-properties+xml'})
-rootrels=ET.Element('{'+PKG+'}Relationships')
-for rid,target,typ in [('rId1','word/document.xml',REL+'/officeDocument'),('rId2','docProps/core.xml',PKG+'/metadata/core-properties'),('rId3','docProps/app.xml',REL+'/extended-properties')]:ET.SubElement(rootrels,'{'+PKG+'}Relationship',{'Id':rid,'Type':typ,'Target':target})
-core=ET.Element('{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}coreProperties')
-ET.SubElement(core,'{http://purl.org/dc/elements/1.1/}title').text='SceneSmith 当前室内生成全流程说明'
-ET.SubElement(core,'{http://purl.org/dc/elements/1.1/}creator').text='SceneSmith 项目工作区'
-ET.SubElement(core,'{http://purl.org/dc/elements/1.1/}description').text='依据2026-11-24成功餐厅运行日志与2026-11-25工作区源码整理。'
-app=ET.Element('{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Properties');ET.SubElement(app,'{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Application').text='SceneSmith Workflow Report'
-parts={'[Content_Types].xml':content,'_rels/.rels':rootrels,'word/document.xml':doc,'word/styles.xml':styles,'word/numbering.xml':numbering,'word/settings.xml':settings,'word/header1.xml':header,'word/footer1.xml':footer,'word/_rels/document.xml.rels':rels,'docProps/core.xml':core,'docProps/app.xml':app}
-path=OUT/'scene_generation_workflow_zh.docx'
-with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED) as archive:
-    for name,node in parts.items():archive.writestr(name,ET.tostring(node,encoding='utf-8',xml_declaration=True))
-print('WORD',path.stat().st_size,'bytes',len(doc.findall('.//{'+W+'}tbl')),'tables')
+content = ET.Element("{" + CT + "}Types")
+for ext, typ in [
+    ("rels", "application/vnd.openxmlformats-package.relationships+xml"),
+    ("xml", "application/xml"),
+]:
+    ET.SubElement(
+        content, "{" + CT + "}Default", {"Extension": ext, "ContentType": typ}
+    )
+for part, typ in [
+    ("document", "document.main"),
+    ("styles", "styles"),
+    ("numbering", "numbering"),
+    ("settings", "settings"),
+    ("header1", "header"),
+    ("footer1", "footer"),
+]:
+    ET.SubElement(
+        content,
+        "{" + CT + "}Override",
+        {
+            "PartName": f"/word/{part}.xml",
+            "ContentType": f"application/vnd.openxmlformats-officedocument.wordprocessingml.{typ}+xml",
+        },
+    )
+ET.SubElement(
+    content,
+    "{" + CT + "}Override",
+    {
+        "PartName": "/docProps/core.xml",
+        "ContentType": "application/vnd.openxmlformats-package.core-properties+xml",
+    },
+)
+ET.SubElement(
+    content,
+    "{" + CT + "}Override",
+    {
+        "PartName": "/docProps/app.xml",
+        "ContentType": "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+    },
+)
+rootrels = ET.Element("{" + PKG + "}Relationships")
+for rid, target, typ in [
+    ("rId1", "word/document.xml", REL + "/officeDocument"),
+    ("rId2", "docProps/core.xml", PKG + "/metadata/core-properties"),
+    ("rId3", "docProps/app.xml", REL + "/extended-properties"),
+]:
+    ET.SubElement(
+        rootrels,
+        "{" + PKG + "}Relationship",
+        {"Id": rid, "Type": typ, "Target": target},
+    )
+core = ET.Element(
+    "{http://schemas.openxmlformats.org/package/2006/metadata/core-properties}coreProperties"
+)
+ET.SubElement(core, "{http://purl.org/dc/elements/1.1/}title").text = (
+    "SceneSmith 当前室内生成全流程说明"
+)
+ET.SubElement(core, "{http://purl.org/dc/elements/1.1/}creator").text = (
+    "SceneSmith 项目工作区"
+)
+ET.SubElement(core, "{http://purl.org/dc/elements/1.1/}description").text = (
+    "依据2026-11-24成功餐厅运行日志与2026-11-25工作区源码整理。"
+)
+app = ET.Element(
+    "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Properties"
+)
+ET.SubElement(
+    app,
+    "{http://schemas.openxmlformats.org/officeDocument/2006/extended-properties}Application",
+).text = "SceneSmith Workflow Report"
+parts = {
+    "[Content_Types].xml": content,
+    "_rels/.rels": rootrels,
+    "word/document.xml": doc,
+    "word/styles.xml": styles,
+    "word/numbering.xml": numbering,
+    "word/settings.xml": settings,
+    "word/header1.xml": header,
+    "word/footer1.xml": footer,
+    "word/_rels/document.xml.rels": rels,
+    "docProps/core.xml": core,
+    "docProps/app.xml": app,
+}
+path = OUT / "scene_generation_workflow_zh.docx"
+with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    for name, node in parts.items():
+        archive.writestr(
+            name, ET.tostring(node, encoding="utf-8", xml_declaration=True)
+        )
+print(
+    "WORD",
+    path.stat().st_size,
+    "bytes",
+    len(doc.findall(".//{" + W + "}tbl")),
+    "tables",
+)

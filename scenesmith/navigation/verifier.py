@@ -5,13 +5,16 @@ left cell edge. A cell overlapping an obstacle is occupied (conservative raster)
 Clearance is the exact distance to occupied cell rectangles, not cell centers.
 """
 
-from pathlib import Path
 import math
+
+from pathlib import Path
+
 import numpy as np
+import shapely
+
 from pydantic import BaseModel, ConfigDict
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation
-import shapely
 from shapely.geometry import LineString, box
 from shapely.ops import unary_union
 

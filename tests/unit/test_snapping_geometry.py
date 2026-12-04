@@ -1,11 +1,13 @@
 """Collision dimensions match baked/SDF geometry and snapping reuses FCL objects."""
 
 import xml.etree.ElementTree as ET
+
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 import trimesh
+
 from omegaconf import OmegaConf
 from pydrake.all import RigidTransform
 
